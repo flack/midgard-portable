@@ -12,7 +12,7 @@ use midgard\portable\api\error\exception;
 use midgard\portable\storage\interfaces\metadata;
 use Doctrine\ORM\EntityManager;
 use Doctrine\ORM\UnitOfWork;
-use Doctrine\Common\Util\ClassUtils;
+use Doctrine\ORM\Proxy\DefaultProxyClassNameResolver;
 use midgard_datetime;
 
 class objectmanager
@@ -78,7 +78,7 @@ class objectmanager
 
     private function kill_potential_proxies(dbobject $entity)
     {
-        $classname = ClassUtils::getClass($entity);
+        $classname = DefaultProxyClassNameResolver::getClass($entity);
         $cm = $this->em->getClassMetadata($classname);
 
         foreach ($cm->getAssociationNames() as $name) {
@@ -92,7 +92,7 @@ class objectmanager
     public function delete(dbobject $entity)
     {
         //we might deal with a proxy here, so we translate the classname
-        $classname = ClassUtils::getClass($entity);
+        $classname = DefaultProxyClassNameResolver::getClass($entity);
         $copy = new $classname($entity->id);
 
         //workaround for possible oid collisions in UnitOfWork

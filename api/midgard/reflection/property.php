@@ -5,7 +5,7 @@
  * @license http://www.gnu.org/licenses/gpl.html GNU General Public License
  */
 
-use Doctrine\Common\Util\ClassUtils;
+use Doctrine\ORM\Proxy\DefaultProxyClassNameResolver;
 use midgard\portable\storage\connection;
 use midgard\portable\mgdschema\translator;
 use midgard\portable\mapping\classmetadata;
@@ -17,7 +17,7 @@ class midgard_reflection_property
     public function __construct(string $mgdschema_class)
     {
         // we might get a proxy class, so we need to translate
-        $classname = ClassUtils::getRealClass($mgdschema_class);
+        $classname = (new DefaultProxyClassNameResolver)->resolveClassName($mgdschema_class);
         $cmf = connection::get_em()->getMetadataFactory();
         if (!$cmf->hasMetadataFor($classname)) {
             $classname = connection::get_fqcn($mgdschema_class);
