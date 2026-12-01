@@ -33,6 +33,18 @@ class subscriber implements EventSubscriber
     const ACTION_CREATE = 3;
     const ACTION_UPDATE = 4;
 
+    /**
+     * Repligard updates to write once the entity's own query has run
+     *
+     * @var \WeakMap<dbobject, int>
+     */
+    private \WeakMap $repligard_updates;
+
+    public function __construct()
+    {
+        $this->repligard_updates = new \WeakMap;
+    }
+
     public function onFlush(OnFlushEventArgs $args)
     {
         $em = $args->getObjectManager();
@@ -47,7 +59,7 @@ class subscriber implements EventSubscriber
         }
 
         foreach ($uow->getScheduledEntityDeletions() as $entity) {
-            $this->on_remove($entity, $em);
+            $this->on_remove($entity);
         }
     }
 
@@ -95,19 +107,13 @@ class subscriber implements EventSubscriber
 
     private function on_update(dbobject $entity, EntityManagerInterface $em)
     {
-        if ($entity instanceof repligard) {
-            return;
-        }
-        $check_repligard = true;
-        $deleted = false;
         if ($entity instanceof metadata) {
             $deleted = $entity->{metadata::DELETED_FIELD};
             $cs = $em->getUnitOfWork()->getEntityChangeSet($entity);
             // We only need to update repligard if we're coming from create (revision 0)
             // or if we delete/undelete
-            if (   !array_key_exists('metadata_deleted', $cs)
-                && $entity->metadata_revision > 0)  {
-                $check_repligard = false;
+            if (array_key_exists('metadata_deleted', $cs) || $entity->metadata_revision == 0)  {
+                $this->repligard_updates[$entity] = $deleted ? self::ACTION_DELETE : self::ACTION_UPDATE;
             }
 
             $create_revision = true;
@@ -127,31 +133,55 @@ class subscriber implements EventSubscriber
                 $em->getUnitOfWork()->recomputeSingleEntityChangeSet($cm, $entity);
             }
         }
+    }
 
-        if ($check_repligard) {
-            $repligard_entry = $em->getRepository(connection::get_fqcn('midgard_repligard'))->findOneBy(['guid' => $entity->guid]);
-
-            if (empty($repligard_entry)) {
-                connection::log()->error('No repligard entry found for GUID ' . $entity->guid);
-            } else {
-                $repligard_entry->object_action = $deleted ? self::ACTION_DELETE : self::ACTION_UPDATE;
-                $em->persist($repligard_entry);
-                $em->getUnitOfWork()->computeChangeSet($em->getClassMetadata(connection::get_fqcn('midgard_repligard')), $repligard_entry);
-            }
+    private function on_remove(dbobject $entity)
+    {
+        if (!($entity instanceof repligard)) {
+            $this->repligard_updates[$entity] = self::ACTION_PURGE;
         }
     }
 
-    private function on_remove(dbobject $entity, EntityManagerInterface $em)
+    /**
+     * Runs inside the flush transaction (unlike onFlush), so the repligard write
+     * is committed or rolled back together with the entity itself
+     */
+    public function postUpdate(LifecycleEventArgs $args)
     {
-        if (!($entity instanceof repligard)) {
-            $repligard_entry = $em->getRepository(connection::get_fqcn('midgard_repligard'))->findOneBy(['guid' => $entity->guid]);
-            if (empty($repligard_entry)) {
-                connection::log()->error('No repligard entry found for GUID ' . $entity->guid);
-            } else {
-                $repligard_entry->object_action = self::ACTION_PURGE;
-                $em->persist($repligard_entry);
-                $em->getUnitOfWork()->computeChangeSet($em->getClassMetadata(connection::get_fqcn('midgard_repligard')), $repligard_entry);
-            }
+        $this->process_repligard_updates($args->getObject(), $args->getObjectManager());
+    }
+
+    public function postRemove(LifecycleEventArgs $args)
+    {
+        $this->process_repligard_updates($args->getObject(), $args->getObjectManager());
+    }
+
+    private function process_repligard_updates(dbobject $entity, EntityManagerInterface $em)
+    {
+        if (!isset($this->repligard_updates[$entity])) {
+            return;
+        }
+        $action = $this->repligard_updates[$entity];
+        unset($this->repligard_updates[$entity]);
+
+        $cm = $em->getClassMetadata(connection::get_fqcn('midgard_repligard'));
+        $conn = $em->getConnection();
+        $qs = $em->getConfiguration()->getQuoteStrategy();
+        $platform = $conn->getDatabasePlatform();
+
+        $conn->executeStatement(
+            'UPDATE ' . $qs->getTableName($cm, $platform) .
+            ' SET ' . $qs->getColumnName('object_action', $cm, $platform) . ' = ?' .
+            ' WHERE ' . $qs->getColumnName('guid', $cm, $platform) . ' = ?',
+            [$action, $entity->guid],
+            [Types::INTEGER, Types::STRING]
+        );
+
+        // keep an already managed entry in sync, so that it doesn't return a stale value
+        $uow = $em->getUnitOfWork();
+        if ($entry = $uow->tryGetById($entity->guid, $cm->rootEntityName)) {
+            $entry->object_action = $action;
+            $uow->setOriginalEntityProperty(spl_object_id($entry), 'object_action', $action);
         }
     }
 
@@ -257,6 +287,8 @@ class subscriber implements EventSubscriber
         return [
             Events::postLoad,
             Events::onFlush,
+            Events::postUpdate,
+            Events::postRemove,
             ToolEvents::postGenerateSchemaTable
         ];
     }

@@ -67,6 +67,26 @@ class midgard_repligardTest extends testcase
         $this->assertEquals('midgard_topic', $repligard_entry->typename);
     }
 
+    public function test_update_managed_entry()
+    {
+        $topic = $this->make_object('midgard_topic');
+        $topic->create();
+
+        $repligard_entry = self::$em->getRepository(connection::get_fqcn('midgard_repligard'))->findOneBy(['guid' => $topic->guid]);
+        $this->assertEquals(subscriber::ACTION_CREATE, $repligard_entry->object_action);
+
+        $topic->name = __FUNCTION__;
+        $topic->update();
+        $this->assertEquals(subscriber::ACTION_UPDATE, $repligard_entry->object_action);
+
+        $topic->delete();
+        $this->assertEquals(subscriber::ACTION_DELETE, $repligard_entry->object_action);
+
+        // original data must match too, otherwise the next flush would write a stale value
+        $original = self::$em->getUnitOfWork()->getOriginalEntityData($repligard_entry);
+        $this->assertSame(subscriber::ACTION_DELETE, $original['object_action']);
+    }
+
     public function test_delete()
     {
         $topic = $this->make_object('midgard_topic');
