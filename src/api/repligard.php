@@ -16,8 +16,6 @@ use midgard\portable\storage\subscriber;
  */
 class repligard extends dbobject
 {
-    protected int $id = 0;
-
     protected $typename = '';
 
     protected $object_action = subscriber::ACTION_NONE;
