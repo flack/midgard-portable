@@ -62,18 +62,26 @@ class midgard_object_class
         }
         $classname = connection::get_fqcn($classname);
 
-        $qb = new \midgard_query_builder($classname);
-        $qb->include_deleted();
-        $qb->add_constraint('guid', '=', $guid);
-        $results = $qb->execute();
-        if (empty($results)) {
-            exception::not_exists();
-            return false;
+        $em = connection::get_em();
+        // An already managed instance (e.g. from direct Doctrine access) may have unsaved changes,
+        // which must not be persisted along with the undelete, so we make sure to load a fresh one
+        $uow = $em->getUnitOfWork();
+        foreach ($uow->getIdentityMap()[$em->getClassMetadata($classname)->rootEntityName] ?? [] as $existing) {
+            if (!$uow->isUninitializedObject($existing) && $existing->guid === $guid) {
+                $em->detach($existing);
+                break;
+            }
         }
-        $entity = $results[0];
-
-        if (!$entity->metadata_deleted) {
-            exception::internal(new \Exception("Object is not deleted."));
+        // Load via Doctrine directly, so the entity is managed and objectmanager
+        // doesn't need to load it again
+        $em->getFilters()->disable('softdelete');
+        try {
+            $entity = $em->getRepository($classname)->findOneBy(['guid' => $guid]);
+        } finally {
+            $em->getFilters()->enable('softdelete');
+        }
+        if ($entity === null) {
+            exception::not_exists();
             return false;
         }
 

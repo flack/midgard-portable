@@ -730,6 +730,53 @@ class mgdobjectTest extends testcase
         $this->assertTrue($classname::undelete($topic->guid), midgard_connection::get_instance()->get_error_string());
     }
 
+    /**
+     * undelete() must only persist the deleted flag, not unsaved changes of an instance managed
+     * through direct Doctrine access, and must not discard them in memory
+     */
+    public function test_undelete_ignores_unsaved_changes_of_managed_object()
+    {
+        $classname = connection::get_fqcn('midgard_topic');
+        $topic = $this->make_object('midgard_topic');
+        $topic->name = uniqid(__FUNCTION__);
+        $topic->title = 'orig';
+        $this->assert_api('create', $topic);
+        $this->assert_api('delete', $topic);
+        self::$em->clear();
+
+        self::$em->getFilters()->disable('softdelete');
+        $managed = self::$em->find($classname, $topic->id);
+        self::$em->getFilters()->enable('softdelete');
+        $managed->title = 'This should not be saved';
+
+        $this->assertTrue($classname::undelete($topic->guid), midgard_connection::get_instance()->get_error_string());
+        // the unsaved change is kept in memory
+        $this->assertSame('This should not be saved', $managed->title);
+
+        self::$em->clear();
+        $loaded = $this->make_object('midgard_topic', $topic->id);
+        $this->assertFalse($loaded->metadata->deleted);
+        $this->assertSame('orig', $loaded->title);
+    }
+
+    /**
+     * A failed undelete() must not leave the loaded entity managed: a later flush of it
+     * (via getReference() in lock()) would hit the parent proxy detached in the meantime
+     */
+    public function test_undelete_not_deleted_leaves_nothing_managed()
+    {
+        self::create_user();
+        [$parent_id, $child_id] = $this->create_topic_tree(__FUNCTION__);
+        $classname = connection::get_fqcn('midgard_topic');
+
+        $child = $this->make_object('midgard_topic', $child_id);
+        $this->assertFalse($classname::undelete($child->guid));
+        $this->assertFalse(self::$em->getUnitOfWork()->tryGetById($child_id, $classname));
+
+        $this->make_object('midgard_topic', $parent_id);
+        $this->assert_api('lock', $child);
+    }
+
     public function test_delete_with_purged_link()
     {
         $classname = connection::get_fqcn('midgard_topic');

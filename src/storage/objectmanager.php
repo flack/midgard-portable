@@ -76,26 +76,13 @@ class objectmanager
         }
     }
 
-    private function kill_potential_proxies(dbobject $entity)
-    {
-        $classname = DefaultProxyClassNameResolver::getClass($entity);
-        $cm = $this->em->getClassMetadata($classname);
-
-        foreach ($cm->getAssociationNames() as $name) {
-            if ($entity->$name === 0) {
-                //This is necessary to kill potential proxy objects pointing to purged entities
-                $entity->$name = 0;
-            }
-        }
-    }
-
     public function delete(dbobject $entity)
     {
         //we might deal with a proxy here, so we translate the classname
         $classname = DefaultProxyClassNameResolver::getClass($entity);
         // An already managed instance (e.g. from direct Doctrine access) may have unsaved
         // changes, which must not be persisted along with the delete. Detaching it (instead of
-        // refreshing) keeps them in memory, as loading via constructor did before
+        // refreshing) keeps them in memory
         $existing = $this->em->getUnitOfWork()->tryGetById($entity->id, $this->em->getClassMetadata($classname)->rootEntityName);
         if ($existing) {
             $this->em->detach($existing);
@@ -126,10 +113,11 @@ class objectmanager
         } finally {
             $this->em->getFilters()->enable('softdelete');
         }
+        if (!$entity->metadata_deleted) {
+            $this->em->detach($entity);
+            throw new \Exception('Object is not deleted.');
+        }
         $entity->metadata_deleted = false;
-        // Only needed for entities managed through direct Doctrine access: Their links
-        // may still point to an instance that has been purged in the meantime
-        $this->kill_potential_proxies($entity);
 
         $this->em->persist($entity);
         $this->em->flush($entity);
