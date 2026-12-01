@@ -1106,9 +1106,11 @@ class mgdobjectTest extends testcase
         $this->assertTrue($topic->is_approved());
         $this->assertFalse($topic->approve());
         $this->assertEquals($person->guid, $topic->metadata->approver);
+        $this->assertEquals(0, $topic->metadata->revision);
 
         $loaded = $this->make_object('midgard_topic', $topic->id);
         $this->assertTrue($loaded->is_approved());
+        $this->assertEquals(0, $loaded->metadata->revision);
         $this->assertEquals($person->guid, $loaded->metadata->approver);
         $this->verify_unpersisted_changes('midgard_topic', $topic->guid, "title", "");
     }
@@ -1134,6 +1136,8 @@ class mgdobjectTest extends testcase
         $this->assertFalse($loaded->is_approved());
         $this->assertEquals($topic->metadata_approver, $loaded->metadata->approver);
         $this->assertEquals($topic->metadata_approved, $loaded->metadata->approved);
+        $this->assertEquals(0, $topic->metadata->revision);
+        $this->assertEquals(0, $loaded->metadata->revision);
     }
 
     public function test__debugInfo()

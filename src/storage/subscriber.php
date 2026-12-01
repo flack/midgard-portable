@@ -116,10 +116,14 @@ class subscriber implements EventSubscriber
                 $this->repligard_updates[$entity] = $deleted ? self::ACTION_DELETE : self::ACTION_UPDATE;
             }
 
+            // lock/approve state changes don't count as revisions
             $create_revision = true;
-            if (array_key_exists('metadata_islocked', $cs)) {
-                $lock_fields = array_flip(['metadata_locked', 'metadata_islocked', 'metadata_locker']);
-                $create_revision = !empty(array_diff_key($cs, $lock_fields));
+            if (array_key_exists('metadata_islocked', $cs) || array_key_exists('metadata_isapproved', $cs)) {
+                $meta_fields = array_flip([
+                    'metadata_locked', 'metadata_islocked', 'metadata_locker',
+                    'metadata_approved', 'metadata_isapproved', 'metadata_approver'
+                ]);
+                $create_revision = !empty(array_diff_key($cs, $meta_fields));
             }
 
             if ($create_revision) {
