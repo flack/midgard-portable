@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Schema xmlns="http://www.midgard-project.org/repligard/1.4">
+
+    <type name="default_values" table="default_values">
+        <property name="id" type="unsigned integer" primaryfield="id" />
+        <property name="title" type="string" default="untitled" />
+        <property name="counter" type="integer" default="5" />
+        <property name="ucounter" type="unsigned integer" default="7" />
+        <property name="flag" type="boolean" default="true" />
+        <property name="ratio" type="float" default="1.5" />
+        <property name="birthdate" type="datetime" default="2000-01-01 12:00:00" />
+        <property name="body" type="text" default="lorem" />
+        <property name="nodefault" type="string" />
+    </type>
+
+</Schema>

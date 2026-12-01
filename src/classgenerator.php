@@ -162,14 +162,13 @@ class classgenerator
                     $default = "''";
                     break;
                 case translator::TYPE_TIMESTAMP:
-                    $objects[$name] = 'new midgard_datetime("0001-01-01 00:00:00")';
+                    $objects[$name] = 'new midgard_datetime(' . var_export($property->default ?? '0001-01-01 00:00:00', true) . ')';
                     break;
             }
             if (   $default !== null
                    // we need to skip working links because in this case, Doctrine expects objects as values
-                && (   !$property->link
-                    || $this->manager->resolve_targetclass($property) === false)) {
-                $line .= ' = ' . $default;
+                && !$property->link) {
+                $line .= ' = ' . ($property->default !== null ? var_export($property->default, true) : $default);
             }
             $this->add_line($line . ';');
         }

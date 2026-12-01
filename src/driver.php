@@ -172,6 +172,12 @@ class driver implements driver_interface
 
             $mapping = $this->dbtypemap[$property->dbtype] ?? $this->parse_dbtype($property);
 
+            // MySQL doesn't support defaults on TEXT columns
+            if (   $property->default !== null
+                && $mapping['type'] !== Types::TEXT) {
+                $mapping['options']['default'] = $property->default;
+            }
+
             if ($property->unique) {
                 if ($property->name == 'guid') {
                     $mapping['unique'] = true;

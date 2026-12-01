@@ -11,6 +11,7 @@ use midgard\portable\mgdschema\property;
 use midgard\portable\mgdschema\type;
 use SimpleXMLElement;
 use PHPUnit\Framework\TestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 class propertyTest extends TestCase
 {
@@ -49,5 +50,43 @@ class propertyTest extends TestCase
         $property = new property($type, 'test', 'string');
         $property->set('link', 'midgard_person:guid');
         $this->assertTrue($property->index);
+    }
+
+    public function test_default_unset()
+    {
+        $type = new type(new SimpleXMLElement('<test />'));
+        $property = new property($type, 'test', 'string');
+        $this->assertNull($property->default);
+    }
+
+    public static function provider_default() : array
+    {
+        return [
+            'string' => ['string', 'abc', 'abc'],
+            'empty string' => ['string', '', ''],
+            'numeric string stays string' => ['string', '5', '5'],
+            'text' => ['text', 'abc', 'abc'],
+            'integer' => ['integer', '5', 5],
+            'negative integer' => ['integer', '-5', -5],
+            'unsigned integer' => ['unsigned integer', '7', 7],
+            'float' => ['float', '1.5', 1.5],
+            'float without decimals' => ['float', '1', 1.0],
+            'boolean true' => ['boolean', 'true', true],
+            'boolean yes' => ['boolean', 'yes', true],
+            'boolean 1' => ['boolean', '1', true],
+            'boolean false' => ['boolean', 'false', false],
+            'boolean 0' => ['boolean', '0', false],
+            'bool alias' => ['bool', 'true', true],
+            'datetime' => ['datetime', '2000-01-01 12:00:00', '2000-01-01 12:00:00'],
+        ];
+    }
+
+    #[DataProvider('provider_default')]
+    public function test_default(string $proptype, string $value, $expected)
+    {
+        $type = new type(new SimpleXMLElement('<test />'));
+        $property = new property($type, 'test', $proptype);
+        $property->set('default', $value);
+        $this->assertSame($expected, $property->default);
     }
 }

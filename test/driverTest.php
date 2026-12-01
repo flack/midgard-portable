@@ -42,6 +42,26 @@ class driverTest extends testcase
         $this->assertEquals("0001-01-01 00:00:00", $mapping["options"]["default"]);
     }
 
+    public function test_load_schema_defaults()
+    {
+        $ns = uniqid(__CLASS__ . '\\' . __FUNCTION__);
+        $d = sys_get_temp_dir();
+        $driver = new driver([TESTDIR . '__files/defaults/'], $d, $ns);
+        $metadata = new classmetadata($ns . '\\default_values');
+        $driver->loadMetadataForClass($ns . '\\default_values', $metadata);
+        $mappings = $metadata->fieldMappings;
+
+        $this->assertSame('untitled', $mappings['title']['options']['default']);
+        $this->assertSame(5, $mappings['counter']['options']['default']);
+        $this->assertSame(7, $mappings['ucounter']['options']['default']);
+        $this->assertTrue($mappings['flag']['options']['default']);
+        $this->assertSame(1.5, $mappings['ratio']['options']['default']);
+        $this->assertSame('2000-01-01 12:00:00', $mappings['birthdate']['options']['default']);
+        $this->assertArrayNotHasKey('default', $mappings['body']['options'] ?? []);
+        $this->assertSame('', $mappings['nodefault']['options']['default']);
+        $this->assertArrayNotHasKey('default', $mappings['id']['options']);
+    }
+
     public function test_load_nonportable_dbtypes()
     {
         $ns = uniqid(__CLASS__ . '\\' . __FUNCTION__);

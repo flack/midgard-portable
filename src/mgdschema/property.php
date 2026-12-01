@@ -100,6 +100,9 @@ class property implements node
             case 'index':
                 $value = ($value === 'yes');
                 break;
+            case 'default':
+                $value = $this->cast_default($value);
+                break;
             case 'link':
                 if (strpos($value, ':') < 1) {
                     throw new \InvalidArgumentException('link target "' . $value . '" in ' . $this->mgdschematype->name . '::' . $this->name . ' is invalid ');
@@ -117,6 +120,16 @@ class property implements node
                 break;
         }
         $this->$name = $value;
+    }
+
+    private function cast_default(string $value) : bool|int|float|string
+    {
+        return match (translator::to_constant($this->type)) {
+            translator::TYPE_BOOLEAN => filter_var($value, FILTER_VALIDATE_BOOLEAN),
+            translator::TYPE_INT, translator::TYPE_UINT => (int) $value,
+            translator::TYPE_FLOAT => (float) $value,
+            default => $value
+        };
     }
 
     public function set_multiple(array $attributes)

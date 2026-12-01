@@ -84,4 +84,22 @@ class classgeneratorTest extends testcase
         //$this->assertInstanceOf('midgard_group', $group);
         $this->assertEquals(0, $org->invoiceDue);
     }
+
+    public function test_schema_defaults()
+    {
+        $ns = uniqid(__CLASS__ . '__' . __FUNCTION__);
+        self::prepare_connection('defaults/', $this->directory, $ns);
+
+        $classname = $ns . '\\default_values';
+        $object = new $classname;
+
+        $this->assertSame('untitled', $object->title);
+        $this->assertSame(5, $object->counter);
+        $this->assertSame(7, $object->ucounter);
+        $this->assertTrue($object->flag);
+        $this->assertSame(1.5, $object->ratio);
+        $this->assertSame('2000-01-01 12:00:00', $object->birthdate->format('Y-m-d H:i:s'));
+        $this->assertSame('lorem', $object->body);
+        $this->assertSame('', $object->nodefault);
+    }
 }
