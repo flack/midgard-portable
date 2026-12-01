@@ -339,6 +339,49 @@ class mgdobjectTest extends testcase
         $this->assert_api('delete', $result[0]);
     }
 
+    public static function provide_load_modes() : array
+    {
+        return [
+            'constructor' => ['constructor'],
+            'qb' => ['qb'],
+            'doctrine' => ['doctrine'],
+        ];
+    }
+
+    /**
+     * delete() must only persist the deleted flag, not unsaved changes of the object,
+     * also when it is managed (loaded via Doctrine directly), and must not discard them in memory
+     */
+    #[DataProvider('provide_load_modes')]
+    public function test_delete_ignores_unsaved_changes(string $mode)
+    {
+        $classname = connection::get_fqcn('midgard_topic');
+        $topic = $this->make_object('midgard_topic');
+        $topic->name = uniqid(__FUNCTION__);
+        $topic->title = 'orig';
+        $this->assert_api('create', $topic);
+        $id = $topic->id;
+        self::$em->clear();
+
+        $topic = match ($mode) {
+            'constructor' => $this->make_object('midgard_topic', $id),
+            'qb' => $this->load_via_qb($id),
+            'doctrine' => self::$em->find($classname, $id),
+        };
+        $topic->title = 'This should not be saved';
+        $this->assert_api('delete', $topic);
+        // the unsaved change is kept in memory
+        $this->assertSame('This should not be saved', $topic->title);
+
+        self::$em->clear();
+        $qb = new \midgard_query_builder($classname);
+        $qb->include_deleted();
+        $qb->add_constraint('id', '=', $id);
+        $loaded = $qb->execute()[0];
+        $this->assertTrue($loaded->metadata->deleted);
+        $this->assertSame('orig', $loaded->title);
+    }
+
     public function test_delete_nonpersistent()
     {
         $topic = $this->make_object('midgard_topic');
@@ -657,6 +700,34 @@ class mgdobjectTest extends testcase
         // The child's up link still points to the purged instance, which might trigger
         // "A new entity was found through the relationship..."
         $this->assertTrue($classname::undelete($child->guid), midgard_connection::get_instance()->get_error_string());
+    }
+
+    /**
+     * Like test_undelete_child_of_purged_parent, but with a plain link and the object managed through
+     * direct Doctrine access, so undelete() gets the existing instance with its link to the purged object
+     */
+    public function test_undelete_managed_object_with_purged_link()
+    {
+        $classname = connection::get_fqcn('midgard_topic');
+        $lang = $this->make_object('midgard_language');
+        $lang->name = uniqid(__FUNCTION__);
+        $this->assert_api('create', $lang);
+        $topic = $this->make_object('midgard_topic');
+        $topic->name = uniqid(__FUNCTION__);
+        $topic->lang = $lang->id;
+        $this->assert_api('create', $topic);
+        $this->assert_api('delete', $topic);
+        self::$em->clear();
+
+        self::$em->getFilters()->disable('softdelete');
+        // managed, holds a proxy for lang
+        self::$em->find($classname, $topic->id);
+        self::$em->getFilters()->enable('softdelete');
+        // this is the same instance as the topic's link proxy
+        $lang = self::$em->find(connection::get_fqcn('midgard_language'), $lang->id);
+
+        $this->assert_api('purge', $lang);
+        $this->assertTrue($classname::undelete($topic->guid), midgard_connection::get_instance()->get_error_string());
     }
 
     public function test_delete_with_purged_link()

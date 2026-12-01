@@ -93,17 +93,21 @@ class objectmanager
     {
         //we might deal with a proxy here, so we translate the classname
         $classname = DefaultProxyClassNameResolver::getClass($entity);
-        $copy = new $classname($entity->id);
-
-        //workaround for possible oid collisions in UnitOfWork
-        //see https://github.com/doctrine/orm/issues/3037
-        if ($this->em->getUnitOfWork()->getEntityState($copy) != UnitOfWork::STATE_DETACHED) {
-            connection::log()->warning('oid collision during delete detected, detaching ' . spl_object_id($copy));
-            $this->em->detach($copy);
+        // An already managed instance (e.g. from direct Doctrine access) may have unsaved
+        // changes, which must not be persisted along with the delete. Detaching it (instead of
+        // refreshing) keeps them in memory, as loading via constructor did before
+        $existing = $this->em->getUnitOfWork()->tryGetById($entity->id, $this->em->getClassMetadata($classname)->rootEntityName);
+        if ($existing) {
+            $this->em->detach($existing);
         }
 
-        $copy = $this->em->merge($copy);
-        $this->kill_potential_proxies($copy);
+        $copy = $this->em->find($classname, $entity->id);
+        if ($copy === null) {
+            throw exception::not_exists();
+        }
+        if ($copy->metadata_deleted) {
+            throw exception::object_deleted();
+        }
         $copy->metadata_deleted = true;
 
         $this->em->persist($copy);
@@ -123,6 +127,8 @@ class objectmanager
             $this->em->getFilters()->enable('softdelete');
         }
         $entity->metadata_deleted = false;
+        // Only needed for entities managed through direct Doctrine access: Their links
+        // may still point to an instance that has been purged in the meantime
         $this->kill_potential_proxies($entity);
 
         $this->em->persist($entity);
