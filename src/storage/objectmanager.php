@@ -101,7 +101,7 @@ class objectmanager
         $this->em->flush($copy);
         $this->em->detach($copy);
         $this->em->detach($entity);
-        $this->copy_metadata($copy, $entity, 'delete');
+        $this->copy_metadata($copy, $entity, true);
         exception::ok();
     }
 
@@ -140,62 +140,69 @@ class objectmanager
 
     public function approve(dbobject $entity)
     {
-        $user = connection::get_user();
-        $ref = $this->em->getReference(get_class($entity), $entity->id);
-        $ref->metadata_isapproved = true;
-        $ref->metadata_approver = $user->person;
-        $ref->metadata_approved = new midgard_datetime;
-
-        $this->em->persist($ref);
-        $this->em->flush($ref);
-        $this->em->detach($entity);
-        $this->copy_metadata($ref, $entity, 'approve');
-        $this->em->detach($ref);
-        exception::ok();
+        $this->update_metadata($entity, [
+            'metadata_isapproved' => true,
+            'metadata_approver' => connection::get_user()->person,
+            'metadata_approved' => new midgard_datetime
+        ]);
     }
 
     public function unapprove(dbobject $entity)
     {
-        $user = connection::get_user();
-        $ref = $this->em->getReference(get_class($entity), $entity->id);
-        $ref->metadata_isapproved = false;
-        $ref->metadata_approver = $user->person;
-        $ref->metadata_approved = new midgard_datetime;
-
-        $this->em->persist($ref);
-        $this->em->flush($ref);
-        $this->em->detach($entity);
-        $this->copy_metadata($ref, $entity, 'approve');
-        $this->em->detach($ref);
-        exception::ok();
+        $this->update_metadata($entity, [
+            'metadata_isapproved' => false,
+            'metadata_approver' => connection::get_user()->person,
+            'metadata_approved' => new midgard_datetime
+        ]);
     }
 
     public function lock(dbobject $entity)
     {
-        $user = connection::get_user();
-        $ref = $this->em->getReference(get_class($entity), $entity->id);
-        $ref->metadata_islocked = true;
-        $ref->metadata_locker = $user->person;
-        $ref->metadata_locked = new midgard_datetime;
-
-        $this->em->persist($ref);
-        $this->em->flush($ref);
-        $this->em->detach($entity);
-        $this->copy_metadata($ref, $entity, 'lock');
-        $this->em->detach($ref);
-        exception::ok();
+        $this->update_metadata($entity, [
+            'metadata_islocked' => true,
+            'metadata_locker' => connection::get_user()->person,
+            'metadata_locked' => new midgard_datetime
+        ]);
     }
 
     public function unlock(dbobject $entity)
     {
-        $ref = $this->em->getReference(get_class($entity), $entity->id);
-        $ref->metadata_islocked = false;
+        $this->update_metadata($entity, [
+            'metadata_islocked' => false
+        ]);
+    }
 
-        $this->em->persist($ref);
-        $this->em->flush($ref);
+    /**
+     * Writes fields via DQL without loading the entity first.
+     *
+     * This bypasses UnitOfWork, so there are no lifecycle events
+     * and subscriber never runs
+     */
+    private function update_metadata(dbobject $entity, array $values)
+    {
+        $classname = DefaultProxyClassNameResolver::getClass($entity);
+        $cm = $this->em->getClassMetadata($classname);
+
+        $qb = $this->em->createQueryBuilder()
+            ->update($classname, 'c')
+            ->where('c.id = :id')
+            ->setParameter('id', $entity->id);
+        foreach ($values as $field => $value) {
+            $qb->set('c.' . $field, ':' . $field)
+                ->setParameter($field, $value);
+        }
+        $qb->getQuery()->execute();
+
+        // A managed instance (e.g. from direct Doctrine access) is stale now
+        if ($managed = $this->em->getUnitOfWork()->tryGetById($entity->id, $cm->rootEntityName)) {
+            $this->em->detach($managed);
+        }
+        // oid collisions (doctrine/orm#3037) safety net
         $this->em->detach($entity);
-        $this->copy_metadata($ref, $entity, 'lock');
-        $this->em->detach($ref);
+
+        foreach ($values as $field => $value) {
+            $entity->$field = $value;
+        }
         exception::ok();
     }
 
@@ -217,7 +224,7 @@ class objectmanager
         return $entity;
     }
 
-    private function copy_metadata(dbobject $source, dbobject $target, string $action = 'update')
+    private function copy_metadata(dbobject $source, dbobject $target, bool $is_delete = false)
     {
         if (!$source instanceof metadata) {
             return;
@@ -227,15 +234,7 @@ class objectmanager
         $target->metadata_revisor = $source->metadata_revisor;
         $target->metadata_revision = $source->metadata_revision;
 
-        if ($action == 'lock') {
-            $target->metadata_islocked = $source->metadata_islocked;
-            $target->metadata_locker = $source->metadata_locker;
-            $target->metadata_locked = $source->metadata_locked;
-        } elseif ($action == 'approve') {
-            $target->metadata_isapproved = $source->metadata_isapproved;
-            $target->metadata_approver = $source->metadata_approver;
-            $target->metadata_approved = $source->metadata_approved;
-        } elseif ($action == 'delete') {
+        if ($is_delete) {
             $target->metadata_deleted = $source->metadata_deleted;
         }
     }

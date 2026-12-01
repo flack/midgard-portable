@@ -1223,6 +1223,20 @@ class mgdobjectTest extends testcase
     }
 
     /**
+     * Same as test_lock_with_detached_link, but with the child managed through direct Doctrine access
+     */
+    public function test_lock_managed_object_with_detached_link()
+    {
+        self::create_user();
+        [$parent_id, $child_id] = $this->create_topic_tree(__FUNCTION__);
+
+        $child = self::$em->find(connection::get_fqcn('midgard_topic'), $child_id);
+        $this->make_object('midgard_topic', $parent_id);
+
+        $this->assert_api('lock', $child);
+    }
+
+    /**
      * Same as test_lock_with_detached_link, but lock() is called on another instance of the child
      */
     public function test_lock_other_instance_with_detached_link()
