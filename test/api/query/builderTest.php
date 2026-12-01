@@ -89,6 +89,34 @@ class midgard_query_builderTest extends testcase
         $this->assertEquals($topic->metadata->created->format('Y-m-d H:i:s'), $results[0]->metadata->created->format('Y-m-d H:i:s'));
     }
 
+    /**
+     * Each execute() returns independent instances, like loading via constructor
+     */
+    public function test_execute_returns_detached_results()
+    {
+        $classname = connection::get_fqcn('midgard_topic');
+        $topic = $this->make_object('midgard_topic');
+        $topic->name = __FUNCTION__;
+        $topic->title = 'orig';
+        $this->assert_api('create', $topic);
+        self::$em->clear();
+
+        $qb = new \midgard_query_builder($classname);
+        $qb->add_constraint('id', '=', $topic->id);
+        $first = $qb->execute()[0];
+        $this->assertFalse(self::$em->contains($first));
+        $first->title = 'unsaved';
+
+        $qb = new \midgard_query_builder($classname);
+        $qb->add_constraint('id', '=', $topic->id);
+        $second = $qb->execute()[0];
+        $this->assertNotSame($first, $second);
+        $this->assertSame('orig', $second->title);
+
+        $loaded = $this->make_object('midgard_topic', $topic->id);
+        $this->assertSame('orig', $loaded->title);
+    }
+
     public function test_include_deleted()
     {
         $classname = connection::get_fqcn('midgard_topic');

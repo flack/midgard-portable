@@ -38,6 +38,9 @@ class midgard_query_builder extends query
         $query = $this->prepare_query();
         $result = $query->getResult();
         $this->post_execution();
+        foreach ($result as $entity) {
+            $this->qb->getEntityManager()->detach($entity);
+        }
         return $result;
     }
 

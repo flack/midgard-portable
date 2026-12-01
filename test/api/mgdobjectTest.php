@@ -9,6 +9,8 @@ namespace midgard\portable\test;
 use midgard\portable\storage\connection;
 use midgard_connection;
 use midgard\portable\api\error\exception;
+use midgard\portable\api\mgdobject;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 class mgdobjectTest extends testcase
 {
@@ -404,14 +406,12 @@ class mgdobjectTest extends testcase
         $this->assert_api('create', $child);
         self::$em->clear();
 
-        $qb = new \midgard_query_builder($classname);
-        $qb->add_constraint('id', '=', $child->id);
-        $child = $qb->execute()[0];
+        $child = self::$em->find($classname, $child->id);
         // this initializes the child's link proxy
         $this->assertSame($parent->name, $child->get_parent()->name);
         // this detaches it (get_by_id() on the proxy)
         $child->get_parent();
-        // and now the identity map gets a different instance
+        // and now the identity map gets a different instance (which execute() detaches again)
         $qb = new \midgard_query_builder($classname);
         $qb->add_constraint('id', '=', $parent->id);
         $qb->execute();
@@ -1064,6 +1064,135 @@ class mgdobjectTest extends testcase
         $this->verify_unpersisted_changes('midgard_topic', $topic->guid, "title", "");
     }
 
+    /**
+     * Creates a parent/child pair of topics and clears the EM
+     *
+     * @return int[] parent id, child id
+     */
+    private function create_topic_tree(string $prefix) : array
+    {
+        $parent = $this->make_object('midgard_topic');
+        $parent->name = uniqid($prefix . 'parent');
+        $this->assert_api('create', $parent);
+        $child = $this->make_object('midgard_topic');
+        $child->name = uniqid($prefix . 'child');
+        $child->up = $parent->id;
+        $this->assert_api('create', $child);
+        self::$em->clear();
+        return [$parent->id, $child->id];
+    }
+
+    private function load_via_qb(int $id) : mgdobject
+    {
+        $qb = new \midgard_query_builder(connection::get_fqcn('midgard_topic'));
+        $qb->add_constraint('id', '=', $id);
+        return $qb->execute()[0];
+    }
+
+    /**
+     * Loading the parent via constructor must not leave a QB-loaded child
+     * with a detached link that breaks the child's next flush
+     */
+    public function test_lock_with_detached_link()
+    {
+        self::create_user();
+        [$parent_id, $child_id] = $this->create_topic_tree(__FUNCTION__);
+
+        $child = $this->load_via_qb($child_id);
+        $this->make_object('midgard_topic', $parent_id);
+
+        $this->assert_api('lock', $child);
+    }
+
+    /**
+     * Same as test_lock_with_detached_link, but lock() is called on another instance of the child
+     */
+    public function test_lock_other_instance_with_detached_link()
+    {
+        self::create_user();
+        [$parent_id, $child_id] = $this->create_topic_tree(__FUNCTION__);
+
+        $child = $this->make_object('midgard_topic', $child_id);
+        $this->load_via_qb($child_id);
+        $this->make_object('midgard_topic', $parent_id);
+
+        $this->assert_api('lock', $child);
+    }
+
+    /**
+     * Child via constructor, parent via QB (the reverse load order)
+     */
+    public function test_lock_after_qb_load_of_parent()
+    {
+        self::create_user();
+        [$parent_id, $child_id] = $this->create_topic_tree(__FUNCTION__);
+
+        $child = $this->make_object('midgard_topic', $child_id);
+        $this->load_via_qb($parent_id);
+
+        $this->assert_api('lock', $child);
+    }
+
+    /**
+     * lock() must not persist unsaved changes of QB-loaded instances,
+     * neither of the locked object itself nor of another instance
+     */
+    public static function provide_metadata_sequences() : array
+    {
+        $sequences = [
+            ['lock', 'unlock'],
+            ['approve', 'unapprove'],
+            ['lock', 'approve'],
+            ['approve', 'delete'],
+            ['lock', 'update'],
+        ];
+        $data = [];
+        foreach ($sequences as [$first, $second]) {
+            $data["constructor: $first, $second"] = [$first, $second, false];
+            $data["qb: $first, $second"] = [$first, $second, true];
+        }
+        return $data;
+    }
+
+    /**
+     * The metadata methods must not leave a managed reference behind, which would
+     * end up with a detached link when the parent is loaded via constructor
+     */
+    #[DataProvider('provide_metadata_sequences')]
+    public function test_metadata_sequence_after_parent_load(string $first, string $second, bool $via_qb)
+    {
+        self::create_user();
+        [$parent_id, $child_id] = $this->create_topic_tree(__FUNCTION__);
+
+        $child = $via_qb ? $this->load_via_qb($child_id) : $this->make_object('midgard_topic', $child_id);
+        $this->assert_api($first, $child);
+        $this->make_object('midgard_topic', $parent_id);
+        $this->assert_api($second, $child);
+        $classname = connection::get_fqcn('midgard_topic');
+        $this->assertFalse(self::$em->getUnitOfWork()->tryGetById($child_id, $classname), 'No managed instance of the child should remain');
+    }
+
+    public function test_lock_ignores_unsaved_changes_of_qb_object()
+    {
+        self::create_user();
+        [, $id] = $this->create_topic_tree(__FUNCTION__);
+
+        $topic = $this->load_via_qb($id);
+        $topic->title = 'This should not be saved';
+        $this->assert_api('lock', $topic);
+        $this->assert_api('unlock', $topic);
+
+        $locker = $this->make_object('midgard_topic', $id);
+        $other = $this->load_via_qb($id);
+        $other->title = 'This should not be saved either';
+        $this->assert_api('lock', $locker);
+
+        $loaded = $this->make_object('midgard_topic', $id);
+        $this->assertTrue($loaded->is_locked());
+        $this->assertSame('', $loaded->title);
+        $this->assertEquals(0, $loaded->metadata->revision);
+    }
+
     public function test_unlock()
     {
         $topic = $this->make_object('midgard_topic');
@@ -1086,7 +1215,8 @@ class mgdobjectTest extends testcase
         $loaded = $this->make_object('midgard_topic', $topic->id);
         $this->assertFalse($loaded->is_locked());
         $this->assertEquals($locker, $loaded->metadata->locker);
-        $this->assertEquals($locked, $loaded->metadata->locked);
+        // the DB stores seconds only
+        $this->assertEquals($locked->format('c'), $loaded->metadata->locked->format('c'));
         $this->assertEquals(0, $topic->metadata->revision);
     }
 
@@ -1135,7 +1265,8 @@ class mgdobjectTest extends testcase
         $loaded = $this->make_object('midgard_topic', $topic->id);
         $this->assertFalse($loaded->is_approved());
         $this->assertEquals($topic->metadata_approver, $loaded->metadata->approver);
-        $this->assertEquals($topic->metadata_approved, $loaded->metadata->approved);
+        // the DB stores seconds only
+        $this->assertEquals($topic->metadata_approved->format('c'), $loaded->metadata->approved->format('c'));
         $this->assertEquals(0, $topic->metadata->revision);
         $this->assertEquals(0, $loaded->metadata->revision);
     }

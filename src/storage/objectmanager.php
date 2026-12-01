@@ -48,8 +48,8 @@ class objectmanager
 
     public function update(dbobject $entity)
     {
-        // If the entity was loaded via QB, it is managed here already. We detach and merge
-        // to give the same behavior as saving objects loaded via constructor, i.e. we persist
+        // The entity may still be managed if it was loaded through Doctrine directly.
+        // We detach and merge to have consistent Midgard API behavior, i.e. we persist
         // all fields, not only the ones changed in the object itself.
         // Originally, this was added as a workaround to stale UnitOfWork state (see
         // https://github.com/doctrine/orm/issues/3037), which was closed as fixed, but it's
@@ -116,6 +116,12 @@ class objectmanager
 
     public function undelete(dbobject $entity)
     {
+        $this->em->getFilters()->disable('softdelete');
+        try {
+            $entity = $this->em->merge($entity);
+        } finally {
+            $this->em->getFilters()->enable('softdelete');
+        }
         $entity->metadata_deleted = false;
         $this->kill_potential_proxies($entity);
 
@@ -150,6 +156,7 @@ class objectmanager
         $this->em->flush($ref);
         $this->em->detach($entity);
         $this->copy_metadata($ref, $entity, 'approve');
+        $this->em->detach($ref);
         exception::ok();
     }
 
@@ -165,6 +172,7 @@ class objectmanager
         $this->em->flush($ref);
         $this->em->detach($entity);
         $this->copy_metadata($ref, $entity, 'approve');
+        $this->em->detach($ref);
         exception::ok();
     }
 
@@ -180,6 +188,7 @@ class objectmanager
         $this->em->flush($ref);
         $this->em->detach($entity);
         $this->copy_metadata($ref, $entity, 'lock');
+        $this->em->detach($ref);
         exception::ok();
     }
 
@@ -192,6 +201,7 @@ class objectmanager
         $this->em->flush($ref);
         $this->em->detach($entity);
         $this->copy_metadata($ref, $entity, 'lock');
+        $this->em->detach($ref);
         exception::ok();
     }
 
