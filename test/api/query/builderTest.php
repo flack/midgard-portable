@@ -178,6 +178,25 @@ class midgard_query_builderTest extends testcase
         }
     }
 
+    public function test_set_limit_negative()
+    {
+        $qb = new \midgard_query_builder(connection::get_fqcn('midgard_topic'));
+        $this->expectException(\InvalidArgumentException::class);
+        $qb->set_limit(-1);
+    }
+
+    public function test_set_limit_zero()
+    {
+        $classname = connection::get_fqcn('midgard_topic');
+        $topic = $this->make_object('midgard_topic');
+        $topic->name = __FUNCTION__;
+        $topic->create();
+
+        $qb = new \midgard_query_builder($classname);
+        $qb->set_limit(0);
+        $this->assertSame([], $qb->execute());
+    }
+
     public function test_add_order()
     {
         self::$em->clear();

@@ -117,6 +117,9 @@ abstract class query
 
     public function set_limit($limit)
     {
+        if ($limit < 0) {
+            throw new \InvalidArgumentException('Limit must not be negative, ' . $limit . ' given');
+        }
         $this->qb->setMaxResults($limit);
     }
 
