@@ -596,6 +596,10 @@ class mgdobjectTest extends testcase
         $article->topic = $topic->id;
         $this->assert_api('create', $article);
 
+        $article->topic = 0;
+        $this->assert_api('update', $article, MGD_ERR_OBJECT_NO_PARENT);
+        $article->topic = $topic->id;
+
         $this->assertEquals($topic->guid, $article->get_parent()->guid);
         $this->assert_api('delete', $topic, MGD_ERR_HAS_DEPENDANTS);
         $this->assert_api('delete', $article);
@@ -917,6 +921,34 @@ class mgdobjectTest extends testcase
         $qb->add_constraint('parentguid', '=', $topic->guid);
         $results = $qb->execute();
         $this->assertCount(1, $results, "Unable to find parameter");
+    }
+
+    public function test_parameter_without_parentguid()
+    {
+        $param = $this->make_object('midgard_parameter');
+        $param->domain = 'midcom.core';
+        $param->name = 'test';
+        $param->value = 'some value';
+        $this->assert_api('create', $param, MGD_ERR_OBJECT_NO_PARENT);
+
+        $topic = $this->make_object('midgard_topic');
+        $topic->create();
+        $param->parentguid = $topic->guid;
+        $this->assert_api('create', $param);
+
+        $param->parentguid = '';
+        $this->assert_api('update', $param, MGD_ERR_OBJECT_NO_PARENT);
+    }
+
+    public function test_set_parameter_unsaved()
+    {
+        $topic = $this->make_object('midgard_topic');
+        $this->assertFalse($topic->set_parameter("midcom.core", "test", "some value"));
+        $this->assertEquals(MGD_ERR_OBJECT_NO_PARENT, \midgard_connection::get_instance()->get_error());
+
+        $qb = new \midgard_query_builder(connection::get_fqcn('midgard_parameter'));
+        $qb->add_constraint('parentguid', '=', '');
+        $this->assertCount(0, $qb->execute());
     }
 
     public function test_parameter()

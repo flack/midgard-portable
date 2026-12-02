@@ -199,7 +199,8 @@ abstract class mgdobject extends dbobject
             midgard_connection::get_instance()->set_error(MGD_ERR_INTERNAL);
             return false;
         }
-        if (!$this->is_unique()) {
+        if (   !$this->check_parent()
+            || !$this->is_unique()) {
             return false;
         }
         if (!$this->check_fields()) {
@@ -310,8 +311,7 @@ abstract class mgdobject extends dbobject
 
     private function check_parent() : bool
     {
-        if (   empty($this->cm->midgard['parentfield'])
-            || empty($this->cm->midgard['parent'])) {
+        if (empty($this->cm->midgard['parentfield'])) {
             return true;
         }
 
@@ -575,6 +575,10 @@ abstract class mgdobject extends dbobject
 
     public function set_parameter(string $domain, string $name, $value) : bool
     {
+        if (!$this->guid) {
+            exception::object_no_parent();
+            return false;
+        }
         $constraints = [
             'domain' => $domain,
             'name' => $name,
@@ -659,6 +663,10 @@ abstract class mgdobject extends dbobject
 
     public function create_attachment(string $name, string $title = '', string $mimetype = '') : ?attachment
     {
+        if (!$this->guid) {
+            exception::object_no_parent();
+            return null;
+        }
         $existing = $this->get_collection('midgard_attachment')->find($this->guid, ['name' => $name]);
         if (!empty($existing)) {
             exception::object_name_exists();

@@ -85,4 +85,15 @@ class attachmentTest extends testcase
         $this->assertCount(1, $attachments);
         $this->assertSame('', $attachments[0]->location);
     }
+
+    public function test_create_attachment_unsaved()
+    {
+        $topic = $this->make_object('midgard_topic');
+        $this->assertNull($topic->create_attachment('name'));
+        $this->assertEquals(MGD_ERR_OBJECT_NO_PARENT, midgard_connection::get_instance()->get_error());
+
+        $qb = new \midgard_query_builder(connection::get_fqcn('midgard_attachment'));
+        $qb->add_constraint('parentguid', '=', '');
+        $this->assertCount(0, $qb->execute());
+    }
 }

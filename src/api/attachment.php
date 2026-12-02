@@ -25,12 +25,4 @@ class attachment extends mgdobject
     protected $location = '';
     protected $mimetype = '';
     protected $parentguid = '';
-
-    public function create() : bool
-    {
-        if (empty($this->parentguid)) {
-            return false;
-        }
-        return parent::create();
-    }
 }
