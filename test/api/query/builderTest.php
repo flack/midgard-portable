@@ -138,6 +138,46 @@ class midgard_query_builderTest extends testcase
         $this->assertCount(1, $results);
     }
 
+    public function test_include_deleted_filter_restored_after_exception()
+    {
+        $classname = connection::get_fqcn('midgard_topic');
+        $filters = self::$em->getFilters();
+
+        $queries = [
+            'execute' => function (\midgard_query_builder $qb) {
+                $qb->set_offset(-1);
+                $qb->execute();
+            },
+            'iterate' => function (\midgard_query_builder $qb) {
+                $qb->set_offset(-1);
+                iterator_to_array($qb->iterate());
+            },
+            'count' => function (\midgard_query_builder $qb) {
+                $qb->set_offset(1);
+                $qb->count();
+            },
+            'collector' => function () use ($classname) {
+                $mc = new \midgard_collector($classname);
+                $mc->include_deleted();
+                $mc->set_offset(-1);
+                $mc->execute();
+            },
+        ];
+
+        foreach ($queries as $label => $query) {
+            $qb = new \midgard_query_builder($classname);
+            $qb->include_deleted();
+            $thrown = false;
+            try {
+                $query($qb);
+            } catch (\Exception) {
+                $thrown = true;
+            }
+            $this->assertTrue($thrown, $label . ': expected an exception');
+            $this->assertTrue($filters->isEnabled('softdelete'), $label . ': softdelete filter was left disabled');
+        }
+    }
+
     public function test_add_order()
     {
         self::$em->clear();

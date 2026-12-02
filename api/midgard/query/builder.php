@@ -36,8 +36,7 @@ class midgard_query_builder extends query
     public function execute()
     {
         $query = $this->prepare_query();
-        $result = $query->getResult();
-        $this->post_execution();
+        $result = $this->run_query($query->getResult(...));
         foreach ($result as $entity) {
             $this->qb->getEntityManager()->detach($entity);
         }
@@ -50,8 +49,7 @@ class midgard_query_builder extends query
     public function iterate()
     {
         $query = $this->prepare_query();
-        $resultset = $query->toIterable();
-        $this->post_execution();
+        $resultset = $this->run_query($query->toIterable(...));
         foreach ($resultset as $result) {
             $this->qb->getEntityManager()->detach($result);
             yield $result;
@@ -62,7 +60,6 @@ class midgard_query_builder extends query
     {
         $this->check_groups();
         $this->qb->addSelect('c');
-        $this->pre_execution();
         return $this->qb->getQuery();
     }
 }

@@ -106,10 +106,7 @@ abstract class query
         $select = $this->qb->getDQLPart('select');
         $this->check_groups();
         $this->qb->select("count(c.id)");
-        $this->pre_execution();
-        $count = (int) $this->qb->getQuery()->getSingleScalarResult();
-
-        $this->post_execution();
+        $count = (int) $this->run_query($this->qb->getQuery()->getSingleScalarResult(...));
         if (empty($select)) {
             $this->qb->resetDQLPart('select');
         } else {
@@ -171,17 +168,17 @@ abstract class query
         return $this->groupstack[(count($this->groupstack) - 1)];
     }
 
-    protected function pre_execution()
+    protected function run_query(callable $callback) : mixed
     {
-        if ($this->include_deleted) {
-            connection::get_em()->getFilters()->disable('softdelete');
+        if (!$this->include_deleted) {
+            return $callback();
         }
-    }
-
-    protected function post_execution()
-    {
-        if ($this->include_deleted) {
-            connection::get_em()->getFilters()->enable('softdelete');
+        $filters = connection::get_em()->getFilters();
+        $filters->disable('softdelete');
+        try {
+            return $callback();
+        } finally {
+            $filters->enable('softdelete');
         }
     }
 
@@ -313,9 +310,7 @@ abstract class query
             ->setParameter(0, $parent_values)
             ->select("c.id");
 
-        $this->pre_execution();
-        $results = $qb->getQuery()->getScalarResult();
-        $this->post_execution();
+        $results = $this->run_query($qb->getQuery()->getScalarResult(...));
 
         $ids = array_map('current', $results);
         if (!empty($ids)) {
