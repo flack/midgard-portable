@@ -64,16 +64,18 @@ abstract class query
                 $targetclass = $parsed['targetclass'];
             }
 
-            $mapping = connection::get_em()->getClassMetadata($targetclass)->getAssociationMapping($fieldname);
-            $parentfield = $name;
-
-            if ($mapping['targetEntity'] !== get_class($this)) {
-                $cm = connection::get_em()->getClassMetadata($mapping['targetEntity']);
-                $parentfield = $cm->midgard['upfield'];
+            $cm = connection::get_em()->getClassMetadata($targetclass);
+            if (!$cm->hasAssociation($fieldname)) {
+                throw new exception('INTREE requires a link field');
+            }
+            $target = $cm->getAssociationTargetClass($fieldname);
+            $upfield = connection::get_em()->getClassMetadata($target)->midgard['upfield'];
+            if (empty($upfield)) {
+                throw new exception('INTREE requires a link to a type with an up field');
             }
 
             $value = (array) $value;
-            $value = array_merge($value, $this->get_child_ids($mapping['targetEntity'], $parentfield, $value));
+            $value = array_merge($value, $this->get_child_ids($target, $upfield, $value));
         } elseif (in_array($operator, ['IN', 'NOT IN'], true)) {
             $value = array_values($value);
         } elseif (!in_array($operator, ['=', '>', '<', '<>', '<=', '>=', 'LIKE', 'NOT LIKE'])) {

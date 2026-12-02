@@ -710,6 +710,20 @@ class midgard_query_builderTest extends testcase
         $this->assertEquals($article->id, $results[0]->id);
     }
 
+    public function test_intree_invalid_field()
+    {
+        $classname = connection::get_fqcn('midgard_topic');
+
+        $qb = new \midgard_query_builder($classname);
+        $this->assertFalse($qb->add_constraint('lang', 'INTREE', 1));
+
+        $qb = new \midgard_query_builder($classname);
+        $this->assertFalse($qb->add_constraint('name', 'INTREE', 1));
+
+        $qb = new \midgard_query_builder(connection::get_fqcn('midgard_article'));
+        $this->assertFalse($qb->add_constraint('topic.lang', 'INTREE', 1));
+    }
+
     public function test_empty_link_constraint()
     {
         self::$em->clear();
