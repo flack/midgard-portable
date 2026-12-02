@@ -7,6 +7,7 @@
 
 use midgard\portable\api\error\exception;
 use midgard\portable\storage\connection;
+use midgard\portable\query;
 
 class midgard_collector extends midgard_query_builder
 {
@@ -23,7 +24,9 @@ class midgard_collector extends midgard_query_builder
     {
         parent::__construct($class);
         if ($field) {
-            $this->add_constraint($field, '=', $value);
+            // Call the grandparent's method to throw on invalid constraints, since
+            // we can't return false etc from a constructor
+            query::add_constraint($field, '=', $value);
         }
     }
 

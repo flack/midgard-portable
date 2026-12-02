@@ -9,6 +9,7 @@ namespace midgard\portable\test;
 
 
 use midgard\portable\storage\connection;
+use midgard\portable\api\error\exception;
 
 class midgard_collectorTest extends testcase
 {
@@ -144,6 +145,22 @@ class midgard_collectorTest extends testcase
         $ref = new \ReflectionClass($mc);
         $properties = $ref->getProperty('value_properties');
         $this->assertCount(1, $properties->getValue($mc));
+    }
+
+    public function test_construct_with_invalid_constraint()
+    {
+        $classname = connection::get_fqcn('midgard_topic');
+        foreach (['xxx', 'metadata.xxx', 'up.xxx'] as $field) {
+            try {
+                new \midgard_collector($classname, $field, 'x');
+                $this->fail('No exception for ' . $field);
+            } catch (exception $e) {
+                $this->assertSame(MGD_ERR_INVALID_PROPERTY, $e->getCode());
+                $this->assert_error(MGD_ERR_INVALID_PROPERTY);
+            }
+        }
+        $this->expectException(exception::class);
+        $classname::new_collector('bogus', 'x');
     }
 
     public function test_add_value_property_nonexistant()
