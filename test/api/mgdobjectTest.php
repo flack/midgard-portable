@@ -633,7 +633,7 @@ class mgdobjectTest extends testcase
         $this->assertTrue($sd2->has_dependents());
 
         $this->assert_api('delete', $sd2, MGD_ERR_HAS_DEPENDANTS);
-        $sd2->purge(false);
+        $this->assert_api('purge', $sd2, MGD_ERR_HAS_DEPENDANTS);
 
         $sn->snippetdir = $sd->id;
         $this->assert_api('update', $sn);

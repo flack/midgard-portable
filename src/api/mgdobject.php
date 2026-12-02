@@ -218,10 +218,10 @@ abstract class mgdobject extends dbobject
     }
 
     /**
-     * @todo: Tests indicate that $check_dependencies is ignored in the mgd2 extension,
-     * so we might consider ignoring it, too
+     * The $check_dependencies parameter mgd2 offers is ignored. It never worked there,
+     * and it's a bad idea to begin with, since it would leave the db in an inconsistent state
      */
-    public function delete(bool $check_dependencies = true) : bool
+    public function delete() : bool
     {
         $this->initialize();
 
@@ -229,8 +229,7 @@ abstract class mgdobject extends dbobject
             exception::invalid_property_value();
             return false;
         }
-        if (   $check_dependencies
-            && $this->has_dependents()) {
+        if ($this->has_dependents()) {
             exception::has_dependants();
             return false;
         }
@@ -689,10 +688,10 @@ abstract class mgdobject extends dbobject
     }
 
     /**
-     * @todo: Tests indicate that $check_dependencies is ignored in the mgd2 extension,
-     * so we might consider ignoring it, too
+     * The $check_dependencies parameter mgd2 offers is ignored. It never worked there,
+     * and it's a bad idea to begin with, since it would leave the db in an inconsistent state
      */
-    public function purge(bool $check_dependencies = true) : bool
+    public function purge() : bool
     {
         $this->initialize();
 
@@ -701,8 +700,7 @@ abstract class mgdobject extends dbobject
             exception::not_exists();
             return false;
         }
-        if (   $check_dependencies
-            && $this->has_dependents()) {
+        if ($this->has_dependents()) {
             exception::has_dependants();
             return false;
         }
