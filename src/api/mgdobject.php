@@ -27,8 +27,6 @@ abstract class mgdobject extends dbobject
 
     public $action = ''; // <== does this need to do anything?
 
-    private array $collections = [];
-
     /**
      * @param mixed $id ID or GUID
      */
@@ -45,10 +43,7 @@ abstract class mgdobject extends dbobject
 
     private function get_collection(string $classname) : collection
     {
-        if (!isset($this->collections[$classname])) {
-            $this->collections[$classname] = new collection($classname);
-        }
-        return $this->collections[$classname];
+        return new collection($classname, $this->guid);
     }
 
     public function __debugInfo()
@@ -529,7 +524,7 @@ abstract class mgdobject extends dbobject
 
     public function has_parameters() : bool
     {
-        return !$this->get_collection('midgard_parameter')->is_empty($this->guid);
+        return !$this->get_collection('midgard_parameter')->is_empty();
     }
 
     public function list_parameters(?string $domain = null) : array
@@ -539,22 +534,22 @@ abstract class mgdobject extends dbobject
             $constraints = ["domain" => $domain];
         }
 
-        return $this->get_collection('midgard_parameter')->find($this->guid, $constraints);
+        return $this->get_collection('midgard_parameter')->find($constraints);
     }
 
     public function find_parameters(array $constraints = []) : array
     {
-        return $this->get_collection('midgard_parameter')->find($this->guid, $constraints);
+        return $this->get_collection('midgard_parameter')->find($constraints);
     }
 
     public function delete_parameters(array $constraints = []) : int
     {
-        return $this->get_collection('midgard_parameter')->delete($this->guid, $constraints);
+        return $this->get_collection('midgard_parameter')->delete($constraints);
     }
 
     public function purge_parameters(array $constraints = []) : int
     {
-        return $this->get_collection('midgard_parameter')->purge($this->guid, $constraints);
+        return $this->get_collection('midgard_parameter')->purge($constraints);
     }
 
     public function get_parameter(string $domain, string $name)
@@ -582,7 +577,7 @@ abstract class mgdobject extends dbobject
             'domain' => $domain,
             'name' => $name,
         ];
-        $params = $this->get_collection('midgard_parameter')->find($this->guid, $constraints);
+        $params = $this->get_collection('midgard_parameter')->find($constraints);
 
         // check value
         if (in_array($value, [false, null, ''], true)) {
@@ -633,22 +628,22 @@ abstract class mgdobject extends dbobject
 
     public function has_attachments() : bool
     {
-        return !$this->get_collection('midgard_attachment')->is_empty($this->guid);
+        return !$this->get_collection('midgard_attachment')->is_empty();
     }
 
     public function list_attachments() : array
     {
-        return $this->get_collection('midgard_attachment')->find($this->guid, []);
+        return $this->get_collection('midgard_attachment')->find([]);
     }
 
     public function find_attachments(array $constraints = []) : array
     {
-        return $this->get_collection('midgard_attachment')->find($this->guid, $constraints);
+        return $this->get_collection('midgard_attachment')->find($constraints);
     }
 
     public function delete_attachments(array $constraints = []) : int
     {
-        return $this->get_collection('midgard_attachment')->delete($this->guid, $constraints);
+        return $this->get_collection('midgard_attachment')->delete($constraints);
     }
 
     /**
@@ -657,7 +652,7 @@ abstract class mgdobject extends dbobject
      */
     public function purge_attachments(array $constraints = [], bool $delete_blob = true)
     {
-        return $this->get_collection('midgard_attachment')->purge($this->guid, $constraints);
+        return $this->get_collection('midgard_attachment')->purge($constraints);
     }
 
     public function create_attachment(string $name, string $title = '', string $mimetype = '') : ?attachment
@@ -666,7 +661,7 @@ abstract class mgdobject extends dbobject
             exception::object_no_parent();
             return null;
         }
-        $existing = $this->get_collection('midgard_attachment')->find($this->guid, ['name' => $name]);
+        $existing = $this->get_collection('midgard_attachment')->find(['name' => $name]);
         if (!empty($existing)) {
             exception::object_name_exists();
             return null;

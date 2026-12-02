@@ -1130,6 +1130,23 @@ class mgdobjectTest extends testcase
         $this->assertCount(1, $results, "Unable to find parameter");
     }
 
+    public function test_parameters_invalid_constraint()
+    {
+        $topic = $this->get_topic_with_parameter();
+        $topic->set_parameter("midcom.test", "test3", "another value");
+        $constraints = ['bogus' => 'x'];
+
+        foreach (['find_parameters', 'delete_parameters', 'purge_parameters'] as $method) {
+            try {
+                $topic->$method($constraints);
+                $this->fail($method . ' did not throw');
+            } catch (exception $e) {
+                $this->assertSame(MGD_ERR_INVALID_PROPERTY, $e->getCode(), $method);
+            }
+        }
+        $this->assertCount(2, $topic->find_parameters());
+    }
+
     public function test_purge_parameters()
     {
         $topic = $this->get_topic_with_parameter();

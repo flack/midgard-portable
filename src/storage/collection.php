@@ -7,69 +7,72 @@
 
 namespace midgard\portable\storage;
 
-use midgard_query_builder;
+use midgard\portable\query;
 
-class collection
+/**
+ * Query helper for attachments/parameters.
+ */
+class collection extends query
 {
-    private readonly string $classname;
-
-    public function __construct(string $classname)
+    public function __construct(string $classname, string $guid)
     {
-        $this->classname = $classname;
+        parent::__construct(connection::get_fqcn($classname));
+        $this->add_constraint('parentguid', '=', $guid);
     }
 
-    public function is_empty(string $guid) : bool
+    /**
+     * @return \midgard\portable\api\mgdobject[]
+     */
+    public function execute() : array
     {
-        $qb = $this->get_qb($guid);
-        return $qb->count() == 0;
+        $this->check_groups();
+        $this->qb->addSelect('c');
+        $result = $this->run_query($this->qb->getQuery()->getResult(...));
+        foreach ($result as $entity) {
+            $this->qb->getEntityManager()->detach($entity);
+        }
+        return $result;
     }
 
-    public function find(string $guid, array $constraints) : array
+    public function is_empty() : bool
     {
-        $qb = $this->get_qb($guid);
-        $this->apply_qb_constraints($qb, $constraints);
-        return $qb->execute();
+        return $this->count() == 0;
     }
 
-    public function delete(string $guid, array $constraints) : int
+    public function find(array $constraints) : array
     {
-        $qb = $this->get_qb($guid);
-        $this->apply_qb_constraints($qb, $constraints);
-        $params = $qb->execute();
+        $this->apply_constraints($constraints);
+        return $this->execute();
+    }
+
+    public function delete(array $constraints) : int
+    {
+        $this->apply_constraints($constraints);
         $deleted_count = 0;
-        foreach ($params as $param) {
-            if ($param->delete()) {
+        foreach ($this->execute() as $item) {
+            if ($item->delete()) {
                 $deleted_count++;
             }
         }
         return $deleted_count;
     }
 
-    public function purge(string $guid, array $constraints) : int
+    public function purge(array $constraints) : int
     {
-        $qb = $this->get_qb($guid);
-        $this->apply_qb_constraints($qb, $constraints);
-        $params = $qb->execute();
+        $this->apply_constraints($constraints);
         $purged_count = 0;
-        foreach ($params as $param) {
-            if ($param->purge()) {
+        foreach ($this->execute() as $item) {
+            if ($item->purge()) {
                 $purged_count++;
             }
         }
         return $purged_count;
     }
 
-    private function get_qb(string $guid) : midgard_query_builder
-    {
-        $qb = new midgard_query_builder(connection::get_fqcn($this->classname));
-        $qb->add_constraint('parentguid', '=', $guid);
-        return $qb;
-    }
-
-    private function apply_qb_constraints(midgard_query_builder $qb, array $constraints)
+    private function apply_constraints(array $constraints)
     {
         foreach ($constraints as $name => $value) {
-            $qb->add_constraint($name, '=', $value);
+            $this->add_constraint($name, '=', $value);
         }
     }
 }

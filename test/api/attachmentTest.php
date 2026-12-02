@@ -8,6 +8,7 @@
 namespace midgard\portable\test;
 
 use midgard_connection;
+use midgard\portable\api\error\exception;
 use midgard\portable\storage\connection;
 
 class attachmentTest extends testcase
@@ -65,6 +66,25 @@ class attachmentTest extends testcase
         $attachments = $topic->list_attachments();
         $this->assertCount(1, $attachments);
         $this->assertEquals($attachments[0]->guid, $att->guid);
+    }
+
+    public function test_attachments_invalid_constraint()
+    {
+        $topic = $this->make_object('midgard_topic');
+        $topic->create();
+        $topic->create_attachment('one');
+        $topic->create_attachment('two');
+        $constraints = ['bogus' => 'x'];
+
+        foreach (['find_attachments', 'delete_attachments', 'purge_attachments'] as $method) {
+            try {
+                $topic->$method($constraints);
+                $this->fail($method . ' did not throw');
+            } catch (exception $e) {
+                $this->assertSame(MGD_ERR_INVALID_PROPERTY, $e->getCode(), $method);
+            }
+        }
+        $this->assertCount(2, $topic->find_attachments());
     }
 
     public function test_create_attachment()
