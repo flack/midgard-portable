@@ -482,13 +482,13 @@ abstract class mgdobject extends dbobject
         return true;
     }
 
-    private function reset() : bool
+    private function reset() : false
     {
         exception::not_exists();
         foreach ($this->cm->getIdentifierFieldNames() as $field) {
             $this->$field = 0;
         }
-        $this->set_guid('');
+        parent::__set('guid', '');
         return false;
     }
 
@@ -739,9 +739,19 @@ abstract class mgdobject extends dbobject
         return new \midgard_reflection_property(static::class);
     }
 
-    public function set_guid(string $guid)
+    public function set_guid(string $guid) : bool
     {
+        if ($this->guid !== '') {
+            exception::invalid_property_value('Object already has a guid');
+            return false;
+        }
+        if (!mgd_is_guid($guid)) {
+            exception::invalid_property_value("'" . $guid . "' is not a valid guid");
+            return false;
+        }
         parent::__set('guid', $guid);
+        exception::ok();
+        return true;
     }
 
     /**

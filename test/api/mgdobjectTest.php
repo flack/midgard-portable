@@ -1204,10 +1204,60 @@ class mgdobjectTest extends testcase
         $topic = $this->make_object('midgard_topic');
         $topic->guid = $guid;
         $this->assertEquals('', $topic->guid);
-        $topic->set_guid($guid);
+        $this->assertTrue($topic->set_guid($guid));
+        $this->assert_error(MGD_ERR_OK);
         $this->assertEquals($guid, $topic->guid);
         $this->assertTrue($topic->create());
         $this->assertEquals($guid, $topic->guid);
+    }
+
+    public function test_set_guid_invalid()
+    {
+        $topic = $this->make_object('midgard_topic');
+        $this->assertFalse($topic->set_guid('bla'));
+        $this->assert_error(MGD_ERR_INVALID_PROPERTY_VALUE);
+        $this->assertFalse($topic->set_guid(''));
+        $this->assert_error(MGD_ERR_INVALID_PROPERTY_VALUE);
+        $this->assertSame('', $topic->guid);
+    }
+
+    public function test_set_guid_already_set()
+    {
+        $topic = $this->make_object('midgard_topic');
+        $guid = connection::generate_guid();
+        $this->assertTrue($topic->set_guid($guid));
+        $this->assertFalse($topic->set_guid(connection::generate_guid()));
+        $this->assert_error(MGD_ERR_INVALID_PROPERTY_VALUE);
+        $this->assertSame($guid, $topic->guid);
+
+        $created = $this->make_object('midgard_topic');
+        $this->assert_api('create', $created);
+        $guid = $created->guid;
+        $this->assertFalse($created->set_guid(connection::generate_guid()));
+        $this->assert_error(MGD_ERR_INVALID_PROPERTY_VALUE);
+        $this->assertSame($guid, $created->guid);
+    }
+
+    public function test_set_guid_does_not_block_reload()
+    {
+        $first = $this->make_object('midgard_snippetdir');
+        $first->name = uniqid('first');
+        $this->assert_api('create', $first);
+        $second = $this->make_object('midgard_snippetdir');
+        $second->name = uniqid('second');
+        $this->assert_api('create', $second);
+
+        $topic = $this->make_object('midgard_snippetdir', $first->id);
+        $this->assertTrue($topic->get_by_id($second->id));
+        $this->assertSame($second->guid, $topic->guid);
+        $this->assertTrue($topic->get_by_guid($first->guid));
+        $this->assertSame($first->guid, $topic->guid);
+        $this->assertTrue($topic->get_by_path('/' . $second->name));
+        $this->assertSame($second->guid, $topic->guid);
+
+        $this->assertFalse($topic->get_by_path('/' . uniqid('missing')));
+        $this->assertSame('', $topic->guid);
+        $this->assertTrue($topic->set_guid(connection::generate_guid()));
     }
 
     public function test_lock()
