@@ -410,7 +410,11 @@ abstract class mgdobject extends dbobject
                 ->where('c.' . $this->cm->midgard['upfield'] . ' = ?0')
                 ->setParameter(0, (int) reset($identifier))
                 ->select("c");
-            return $qb->getQuery()->getResult();
+            $result = $qb->getQuery()->getResult();
+            foreach ($result as $entity) {
+                connection::get_em()->detach($entity);
+            }
+            return $result;
         }
 
         return [];
@@ -473,6 +477,7 @@ abstract class mgdobject extends dbobject
             return $this->reset();
         }
         $this->populate_from_entity($entity);
+        connection::get_em()->detach($entity);
 
         return true;
     }

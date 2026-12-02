@@ -488,6 +488,7 @@ class mgdobjectTest extends testcase
         $this->assertIsArray($children);
         $this->assertCount(1, $children);
         $this->assertSame($topic2->id, $children[0]->id);
+        $this->assertFalse(self::$em->contains($children[0]));
     }
 
     public function test_has_dependents()
@@ -881,6 +882,7 @@ class mgdobjectTest extends testcase
         $x = $this->make_object('midgard_snippetdir');
         $this->assertTrue($x->get_by_path('/' . $sd->name));
         $this->assertEquals($sd->guid, $x->guid);
+        $this->assertFalse(self::$em->getUnitOfWork()->tryGetById($sd->id, get_class($sd)));
         $this->assertTrue($x->get_by_path('/' . $sd->name . '/' . $sd2->name));
         $this->assertEquals($sd2->guid, $x->guid);
 
