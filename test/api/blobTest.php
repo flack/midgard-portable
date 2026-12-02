@@ -96,4 +96,22 @@ class blobTest extends testcase
         $this->assertTrue($blob->write_content('X'));
         $this->assertSame('X', $blob->read_content());
     }
+
+    public function test_remove_file()
+    {
+        $att = $this->make_object('midgard_attachment');
+        $blob = new blob($att);
+        $this->assertFalse($blob->remove_file());
+        $this->assertSame(MGD_ERR_INTERNAL, midgard_connection::get_instance()->get_error());
+        $this->assertSame('', $att->location, 'remove_file() must not generate a location');
+
+        $this->assertTrue($blob->write_content('X'));
+        $path = $blob->get_path();
+        $this->assertTrue($blob->remove_file());
+        $this->assertSame(MGD_ERR_OK, midgard_connection::get_instance()->get_error());
+        $this->assertFileDoesNotExist($path);
+
+        $this->assertFalse($blob->remove_file());
+        $this->assertSame(MGD_ERR_INTERNAL, midgard_connection::get_instance()->get_error());
+    }
 }

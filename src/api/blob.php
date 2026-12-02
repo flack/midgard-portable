@@ -6,6 +6,7 @@
  */
 namespace midgard\portable\api;
 
+use midgard\portable\api\error\exception;
 use midgard\portable\storage\connection;
 use midgard_connection;
 
@@ -35,8 +36,25 @@ class blob
         return file_put_contents($this->get_path(), $content) !== false;
     }
 
-    public function remove_file()
+    public function remove_file() : bool
     {
+        if (empty($this->attachment->location)) {
+            new exception('Blob location is not set', exception::INTERNAL);
+            return false;
+        }
+        $path = $this->get_path();
+        if (!is_file($path)) {
+            new exception('Blob file ' . $path . ' does not exist', exception::INTERNAL);
+            return false;
+        }
+        error_clear_last();
+        if (!@unlink($path)) {
+            $reason = error_get_last()['message'] ?? 'unlink(' . $path . ') failed';
+            new exception('Could not delete blob file: ' . $reason, exception::INTERNAL);
+            return false;
+        }
+        exception::ok();
+        return true;
     }
 
     public function get_handler(string $mode = 'w')
