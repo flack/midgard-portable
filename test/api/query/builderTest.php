@@ -286,6 +286,27 @@ class midgard_query_builderTest extends testcase
         $this->assertEquals($topic->id, $results[0]->id);
     }
 
+    public function test_add_constraint_with_property_invalid_operator()
+    {
+        self::$em->clear();
+        $this->purge_all('midgard_topic');
+
+        $topic = $this->make_object('midgard_topic');
+        $topic->name = "A_" . __FUNCTION__;
+        $topic->extra = "B_" . __FUNCTION__;
+        $topic->create();
+
+        $qb = new \midgard_query_builder(connection::get_fqcn('midgard_topic'));
+        $this->assertFalse($qb->add_constraint_with_property('name', '', 'extra'));
+        $this->assertFalse($qb->add_constraint_with_property('name', '!=', 'extra'));
+        $this->assertFalse($qb->add_constraint_with_property('name', 'IN', 'extra'));
+        $this->assertTrue($qb->add_constraint_with_property('name', '=', 'extra'));
+        $this->assertSame([], $qb->execute());
+
+        $mc = new \midgard_collector(connection::get_fqcn('midgard_topic'), 'id', $topic->id);
+        $this->assertFalse($mc->add_constraint_with_property('name', 'xxx', 'extra'));
+    }
+
     public function test_add_constraint()
     {
         self::$em->clear();

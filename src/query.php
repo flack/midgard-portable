@@ -15,6 +15,8 @@ use Doctrine\ORM\Query\Expr\Composite;
 
 abstract class query
 {
+    private const COMPARISON_OPERATORS = ['=', '>', '<', '<>', '<=', '>=', 'LIKE', 'NOT LIKE'];
+
     protected QueryBuilder $qb;
 
     protected bool $include_deleted = false;
@@ -44,6 +46,9 @@ abstract class query
     public function add_constraint_with_property(string $name, string $operator, string $property)
     {
         //TODO: INTREE & IN operator functionality ?
+        if (!in_array($operator, self::COMPARISON_OPERATORS, true)) {
+            throw new exception('Invalid operator');
+        }
         $parsed = $this->parse_constraint_name($name);
         $parsed_property = $this->parse_constraint_name($property);
         $constraint = $parsed['name'] . ' ' . $operator . ' ' . $parsed_property['name'];
@@ -78,7 +83,7 @@ abstract class query
             $value = array_merge($value, $this->get_child_ids($target, $upfield, $value));
         } elseif (in_array($operator, ['IN', 'NOT IN'], true)) {
             $value = array_values($value);
-        } elseif (!in_array($operator, ['=', '>', '<', '<>', '<=', '>=', 'LIKE', 'NOT LIKE'])) {
+        } elseif (!in_array($operator, self::COMPARISON_OPERATORS, true)) {
             throw new exception('Invalid operator');
         }
         $this->parameters++;
