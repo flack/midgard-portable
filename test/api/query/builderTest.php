@@ -647,6 +647,29 @@ class midgard_query_builderTest extends testcase
         $this->assertEquals($orig_topic_count, $qb_count);
     }
 
+    public function test_select_is_not_accumulated()
+    {
+        self::$em->clear();
+        $classname = connection::get_fqcn('midgard_topic');
+        $this->purge_all('midgard_topic');
+        $topics = $this->_create_topics(__FUNCTION__);
+
+        $qb = new \midgard_query_builder($classname);
+        $this->assertCount(count($topics), $qb->execute());
+        $this->assertCount(count($topics), $qb->execute());
+        $this->assertSame(['c'], array_map('strval', $qb->get_doctrine()->getDQLPart('select')));
+        $this->assertSame(count($topics), $qb->count());
+        $this->assertCount(count($topics), $qb->execute());
+        $this->assertSame(['c'], array_map('strval', $qb->get_doctrine()->getDQLPart('select')));
+    }
+
+    public function test_construct_with_invalid_class()
+    {
+        $classname = connection::get_fqcn('midgard_topic');
+        $this->expectException(\Doctrine\Persistence\Mapping\MappingException::class);
+        new \midgard_query_builder($classname . " ceci n'est pas une class");
+    }
+
     public function test_empty_group()
     {
         $this->purge_all('midgard_topic');
@@ -660,13 +683,13 @@ class midgard_query_builderTest extends testcase
 
     public function test_useless_end_group()
     {
-        $qb = new \midgard_query_builder('midgard_topic');
+        $qb = new \midgard_query_builder(connection::get_fqcn('midgard_topic'));
         $this->assertFalse($qb->end_group());
     }
 
     public function test_invalid_begin_group()
     {
-        $qb = new \midgard_query_builder('midgard_topic');
+        $qb = new \midgard_query_builder(connection::get_fqcn('midgard_topic'));
         $this->assertFalse($qb->begin_group('XX'));
     }
 

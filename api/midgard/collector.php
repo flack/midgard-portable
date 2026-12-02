@@ -94,7 +94,7 @@ class midgard_collector extends midgard_query_builder
             }
         }
 
-        $this->qb->addSelect(implode(", ", $properties));
+        $this->qb->select(implode(", ", $properties));
         $results = $this->run_query($this->qb->getQuery()->getArrayResult(...));
 
         $cm = connection::get_em()->getClassMetadata($this->classname);

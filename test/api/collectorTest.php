@@ -147,6 +147,18 @@ class midgard_collectorTest extends testcase
         $this->assertCount(1, $properties->getValue($mc));
     }
 
+    public function test_count_and_execute()
+    {
+        $classname = connection::get_fqcn('midgard_topic');
+        $mc = new \midgard_collector($classname, 'id', self::$_topic->id);
+        $mc->set_key_property('guid');
+        $mc->add_value_property('name');
+        $this->assertSame(1, $mc->count());
+        $this->assertTrue($mc->execute());
+        $this->assertSame(['name' => self::$_topic->name], $mc->get(self::$_topic->guid));
+        $this->assertSame(1, $mc->count());
+    }
+
     public function test_construct_with_invalid_constraint()
     {
         $classname = connection::get_fqcn('midgard_topic');

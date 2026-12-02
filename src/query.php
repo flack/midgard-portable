@@ -32,8 +32,8 @@ abstract class query
     public function __construct(string $class)
     {
         $this->classname = $class;
-        $this->qb = connection::get_em()->createQueryBuilder();
-        $this->qb->from($class, 'c');
+        // this will throw if not called with a mapped class
+        $this->qb = connection::get_em()->getRepository($class)->createQueryBuilder('c');
     }
 
     abstract public function execute();
@@ -111,13 +111,11 @@ abstract class query
         $select = $this->qb->getDQLPart('select');
         $this->check_groups();
         $this->qb->select("count(c.id)");
-        $count = (int) $this->run_query($this->qb->getQuery()->getSingleScalarResult(...));
-        if (empty($select)) {
-            $this->qb->resetDQLPart('select');
-        } else {
+        try {
+            return (int) $this->run_query($this->qb->getQuery()->getSingleScalarResult(...));
+        } finally {
             $this->qb->add('select', $select);
         }
-        return $count;
     }
 
     public function set_limit($limit)

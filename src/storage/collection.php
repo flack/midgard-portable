@@ -26,7 +26,6 @@ class collection extends query
     public function execute() : array
     {
         $this->check_groups();
-        $this->qb->addSelect('c');
         $result = $this->run_query($this->qb->getQuery()->getResult(...));
         foreach ($result as $entity) {
             $this->qb->getEntityManager()->detach($entity);
