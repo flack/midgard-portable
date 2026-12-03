@@ -281,6 +281,25 @@ class mgdobjectTest extends testcase
         $this->assertEquals('', $loaded->title);
     }
 
+    public function test_update_without_guid()
+    {
+        $topic = $this->make_object('midgard_topic');
+        $topic->name = __FUNCTION__;
+        $topic->title = 'original';
+        $this->assert_api('create', $topic);
+        self::$em->clear();
+
+        $blank = $this->make_object('midgard_topic');
+        $blank->id = $topic->id;
+        $blank->title = 'changed';
+        $this->assert_api('update', $blank, MGD_ERR_INVALID_PROPERTY_VALUE);
+
+        $loaded = $this->make_object('midgard_topic', $topic->id);
+        $this->assertSame($topic->guid, $loaded->guid);
+        $this->assertSame(__FUNCTION__, $loaded->name);
+        $this->assertSame('original', $loaded->title);
+    }
+
     public function test_update_invalid_guid_field()
     {
         $topic = $this->make_object('midgard_topic');

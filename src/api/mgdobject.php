@@ -195,6 +195,10 @@ abstract class mgdobject extends dbobject
             midgard_connection::get_instance()->set_error(MGD_ERR_INTERNAL);
             return false;
         }
+        if (empty($this->guid)) {
+            exception::invalid_property_value("Can not update '" . get_class($this) . "'. Object's guid is empty.");
+            return false;
+        }
         if (   !$this->check_parent()
             || !$this->is_unique()) {
             return false;
