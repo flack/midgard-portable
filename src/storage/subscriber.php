@@ -92,15 +92,15 @@ class subscriber implements EventSubscriber
         }
 
         if ($entity instanceof metadata) {
-            $entity->metadata->created = new \midgard_datetime();
+            $entity->metadata_created = new \midgard_datetime();
             // we copy here instead of creating a new, because otherwise we might have
             // a one second difference if the code runs at the right millisecond
-            $entity->metadata->revised = $entity->metadata->created;
+            $entity->metadata_revised = $entity->metadata_created;
             if ($user = connection::get_user()) {
                 $entity->metadata_creator = $user->person;
                 $entity->metadata_revisor = $user->person;
             }
-            $entity->metadata->size = $this->calculate_size($cm, $entity);
+            $entity->metadata_size = $this->calculate_size($cm, $entity);
             $em->getUnitOfWork()->recomputeSingleEntityChangeSet($cm, $entity);
         }
     }
@@ -122,7 +122,7 @@ class subscriber implements EventSubscriber
             if ($user = connection::get_user()) {
                 $entity->metadata_revisor = $user->person;
             }
-            $entity->metadata->size = $this->calculate_size($cm, $entity);
+            $entity->metadata_size = $this->calculate_size($cm, $entity);
             $em->getUnitOfWork()->recomputeSingleEntityChangeSet($cm, $entity);
         }
     }

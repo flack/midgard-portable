@@ -98,6 +98,32 @@ class metadataTest extends testcase
         $this->assertEquals($topic->metadata->revision, $loaded->metadata->revision);
         $this->assertEquals($person->guid, $loaded->metadata->revisor);
         $this->assertEquals(309, $topic->metadata->size);
+        $this->assertEquals(309, $loaded->metadata->size);
+    }
+
+    public function test_update_size()
+    {
+        $topic = $this->make_object('midgard_topic');
+        $topic->name = __FUNCTION__;
+        $this->assert_api('create', $topic);
+        $initial = $topic->metadata->size;
+
+        // with the metadata helper initialized
+        $loaded = $this->make_object('midgard_topic', $topic->id);
+        $this->assertSame($initial, $loaded->metadata->size);
+        $loaded->title = str_repeat('x', 100);
+        $this->assert_api('update', $loaded);
+        $first = $loaded->metadata->size;
+        $this->assertGreaterThanOrEqual($initial + 100, $first);
+        $this->assertSame($first, $this->make_object('midgard_topic', $topic->id)->metadata->size);
+
+        // without the metadata helper initialized
+        $loaded = $this->make_object('midgard_topic', $topic->id);
+        $loaded->title = str_repeat('x', 200);
+        $this->assert_api('update', $loaded);
+        $second = $loaded->metadata->size;
+        $this->assertSame($first + 100, $second);
+        $this->assertSame($second, $this->make_object('midgard_topic', $topic->id)->metadata->size);
     }
 
     public function test_delete()
@@ -112,6 +138,11 @@ class metadataTest extends testcase
         $this->assertNotEquals('0000-01-01 00:00:00', $topic->metadata->revised->format('Y-m-d H:i:s'));
         $this->assertEquals(1, $topic->metadata->revision, 'Unexpected revision number');
         $this->assertTrue($topic->metadata->deleted);
-        $this->assertEquals(306, $topic->metadata->size);
+        // the deleted flag and the revision count towards the size
+        $this->assertEquals(309, $topic->metadata->size);
+        self::$em->getFilters()->disable('softdelete');
+        $size = self::$em->getConnection()->fetchOne('SELECT metadata_size FROM ' . self::$em->getClassMetadata(get_class($topic))->getTableName() . ' WHERE id = ' . $topic->id);
+        self::$em->getFilters()->enable('softdelete');
+        $this->assertEquals(309, $size);
     }
 }

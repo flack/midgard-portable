@@ -234,6 +234,7 @@ class objectmanager
         $target->metadata_revised = $source->metadata_revised;
         $target->metadata_revisor = $source->metadata_revisor;
         $target->metadata_revision = $source->metadata_revision;
+        $target->metadata_size = $source->metadata_size;
 
         if ($is_delete) {
             $this->em->getClassMetadata(get_class($target))->setFieldValue($target, metadata::DELETED_FIELD, $source->metadata_deleted);
