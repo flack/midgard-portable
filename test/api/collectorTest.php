@@ -134,6 +134,23 @@ class midgard_collectorTest extends testcase
         $this->assertEquals($result["up_revision"], self::$_topic->metadata_revision);
     }
 
+    public function test_add_value_property_datetime_of_missing_link()
+    {
+        $classname = connection::get_fqcn('midgard_topic');
+
+        // there is no parent, so the JOIN fields come back from SQL as null
+        $mc = new \midgard_collector($classname, 'id', self::$_topic->id);
+        $mc->add_value_property('up.birthdate');
+        $mc->add_value_property('up.metadata.created');
+        $mc->execute();
+
+        $result = $mc->get(key($mc->list_keys()));
+        foreach (['up_birthdate', 'up_created'] as $key) {
+            $this->assertInstanceOf('midgard_datetime', $result[$key]);
+            $this->assertSame('0001-01-01 00:00:00', $result[$key]->format('Y-m-d H:i:s'), $key);
+        }
+    }
+
     public function test_add_value_property_twice()
     {
         $classname = connection::get_fqcn('midgard_topic');

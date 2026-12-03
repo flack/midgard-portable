@@ -10,6 +10,7 @@ use midgard\portable\storage\connection;
 use Doctrine\Persistence\ObjectManager;
 use Doctrine\Persistence\Mapping\ClassMetadata;
 use midgard_datetime;
+use midgard\portable\storage\type\datetime;
 
 abstract class dbobject
 {
@@ -94,7 +95,7 @@ abstract class dbobject
                     && $value !== '0000-00-00 00:00:00') {
                     $value = new midgard_datetime($value);
                 } elseif (!($value instanceof midgard_datetime)) {
-                    $value = new midgard_datetime('0001-01-01 00:00:00');
+                    $value = new midgard_datetime(datetime::DEFAULT_DATE);
                 }
             }
         }

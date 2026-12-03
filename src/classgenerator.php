@@ -17,6 +17,7 @@ use midgard\portable\api\person;
 use midgard\portable\api\repligard;
 use midgard\portable\api\attachment;
 use midgard\portable\api\metadata;
+use midgard\portable\storage\type\datetime;
 
 class classgenerator
 {
@@ -162,7 +163,7 @@ class classgenerator
                     $default = "''";
                     break;
                 case translator::TYPE_TIMESTAMP:
-                    $objects[$name] = 'new midgard_datetime(' . var_export($property->default ?? '0001-01-01 00:00:00', true) . ')';
+                    $objects[$name] = 'new midgard_datetime(' . var_export($property->default ?? datetime::DEFAULT_DATE, true) . ')';
                     break;
             }
             if (   $default !== null

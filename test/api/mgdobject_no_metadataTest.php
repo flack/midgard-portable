@@ -46,6 +46,30 @@ class mgdobject_no_metadataTest extends testcase
         $this->assertEquals($topic->name, $loaded2->name);
     }
 
+    public function test_load_date_field()
+    {
+        $obj = $this->make_object('midgard_no_metadata');
+        $obj->name = __FUNCTION__;
+        $obj->caldate = '2026-12-03';
+        $this->assert_api('create', $obj);
+
+        $loaded = $this->make_object('midgard_no_metadata', $obj->id);
+        $this->assertInstanceOf('midgard_datetime', $loaded->caldate);
+        $this->assertSame('2026-12-03T00:00:00+00:00', (string) $loaded->caldate);
+
+        $qb = new \midgard_query_builder(connection::get_fqcn('midgard_no_metadata'));
+        $qb->add_constraint('id', '=', $obj->id);
+        $results = $qb->execute();
+        $this->assertInstanceOf('midgard_datetime', $results[0]->caldate);
+
+        $empty = $this->make_object('midgard_no_metadata');
+        $empty->name = __FUNCTION__ . '-empty';
+        $this->assert_api('create', $empty);
+        $loaded = $this->make_object('midgard_no_metadata', $empty->id);
+        $this->assertInstanceOf('midgard_datetime', $loaded->caldate);
+        $this->assertSame('0001-01-01', $loaded->caldate->format('Y-m-d'));
+    }
+
     public function test_create()
     {
         $initial = $this->count_results('midgard_topic');

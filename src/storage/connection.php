@@ -13,6 +13,7 @@ use midgard\portable\api\user;
 use midgard\portable\api\config;
 use midgard\portable\api\error\exception;
 use midgard\portable\storage\type\datetime;
+use midgard\portable\storage\type\date;
 use Doctrine\Common\EventManager;
 use Doctrine\ORM\EntityManager;
 use Doctrine\DBAL\Types\Type;
@@ -204,6 +205,7 @@ class connection
         $em->getEventManager()->addEventSubscriber(new subscriber);
 
         Type::overrideType(Types::DATETIME_MUTABLE, datetime::class);
+        Type::overrideType(Types::DATE_MUTABLE, date::class);
 
         self::$instance = new static($em, $driver->get_namespace());
     }

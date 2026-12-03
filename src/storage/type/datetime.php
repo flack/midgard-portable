@@ -16,6 +16,8 @@ use Doctrine\DBAL\Types\Types;
 
 class datetime extends DateTimeType
 {
+    public const DEFAULT_DATE = '0001-01-01 00:00:00';
+
     /**
      * @param string $value
      * @return DateTime|mixed|null
@@ -24,7 +26,7 @@ class datetime extends DateTimeType
     public function convertToPHPValue($value, AbstractPlatform $platform)
     {
         if ($value === null) {
-            return new midgard_datetime;
+            return new midgard_datetime(self::DEFAULT_DATE);
         }
         $val = date_base::createFromFormat($platform->getDateTimeFormatString(), $value);
         if (!$val) {

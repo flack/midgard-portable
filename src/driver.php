@@ -15,6 +15,7 @@ use Doctrine\Persistence\Mapping\ClassMetadata;
 use Doctrine\ORM\Mapping\MappingException;
 use Doctrine\ORM\Mapping\ClassMetadata as CM;
 use Doctrine\DBAL\Types\Types;
+use midgard\portable\storage\type\datetime;
 
 class driver implements driver_interface
 {
@@ -26,7 +27,7 @@ class driver implements driver_interface
         'guid' => ['type' => Types::STRING, 'length' => 80, 'options' => ['default' => '']],
         'varchar(80)' => ['type' => Types::STRING, 'length' => 80, 'options' => ['default' => '']],
         'string' => ['type' => Types::STRING, 'length' => 255, 'options' => ['default' => '']],
-        'datetime' => ['type' => Types::DATETIME_MUTABLE, 'options' => ['default' => '0001-01-01 00:00:00']],
+        'datetime' => ['type' => Types::DATETIME_MUTABLE, 'options' => ['default' => datetime::DEFAULT_DATE]],
         'date' => ['type' => Types::DATE_MUTABLE, 'options' => ['default' => '0001-01-01']],
         'text' => ['type' => Types::TEXT],
         'longtext' => ['type' => Types::TEXT],

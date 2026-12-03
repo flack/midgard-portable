@@ -42,6 +42,9 @@
         <property name="calstart" type="datetime">
             <description>Date the article applies to (legacy field)</description>
         </property>
+        <property name="caldate"  type="date">
+            <description>Day the article applies to</description>
+        </property>
         <property name="caldays"  type="integer">
             <description>Time range the article applies to, in days (legacy field)</description>
         </property>
