@@ -11,6 +11,7 @@ use midgard\portable\storage\connection;
 use \midgard_datetime as midgard_datetime;
 use \SimpleXMLElement as SimpleXMLElement;
 use midgard\portable\storage\subscriber;
+use midgard\portable\storage\interfaces\metadata;
 use Doctrine\Persistence\Mapping\ClassMetadata;
 use midgard\portable\api\error\exception;
 use midgard\portable\api\blob;
@@ -198,7 +199,8 @@ class midgard_replicator
             if (!midgard_object_class::undelete($dbobject->guid)) {
                 return false;
             }
-            $dbobject->metadata_deleted = false;
+            // reload, so that the following update() doesn't write the deleted flag back
+            $dbobject = new $classname($object->guid);
         } elseif (   !$dbobject->metadata->deleted
                  && $object->metadata->deleted) {
             return $dbobject->delete();
@@ -286,7 +288,12 @@ class midgard_replicator
             if ($field == 'metadata') {
                 foreach ($child as $mchild) {
                     $field = 'metadata_' . $mchild->getName();
-                    $object->$field = (string) $mchild;
+                    if (in_array($field, metadata::READONLY_FIELDS, true)) {
+                        // read-only in the API, so we have to bypass __set()
+                        $cm->setFieldValue($object, $field, (bool) (string) $mchild);
+                    } else {
+                        $object->$field = (string) $mchild;
+                    }
                 }
                 continue;
             }

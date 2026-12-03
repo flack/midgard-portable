@@ -95,7 +95,7 @@ class objectmanager
         if ($copy->metadata_deleted) {
             throw exception::object_deleted();
         }
-        $copy->metadata_deleted = true;
+        $this->em->getClassMetadata($classname)->setFieldValue($copy, metadata::DELETED_FIELD, true);
 
         $this->em->persist($copy);
         $this->em->flush($copy);
@@ -117,7 +117,7 @@ class objectmanager
             $this->em->detach($entity);
             throw new \Exception('Object is not deleted.');
         }
-        $entity->metadata_deleted = false;
+        $this->em->getClassMetadata(get_class($entity))->setFieldValue($entity, metadata::DELETED_FIELD, false);
 
         $this->em->persist($entity);
         $this->em->flush($entity);
@@ -201,7 +201,8 @@ class objectmanager
         $this->em->detach($entity);
 
         foreach ($values as $field => $value) {
-            $entity->$field = $value;
+            // bypass __set(), since some of the fields are read-only in the API
+            $cm->setFieldValue($entity, $field, $value);
         }
         exception::ok();
     }
@@ -235,7 +236,7 @@ class objectmanager
         $target->metadata_revision = $source->metadata_revision;
 
         if ($is_delete) {
-            $target->metadata_deleted = $source->metadata_deleted;
+            $this->em->getClassMetadata(get_class($target))->setFieldValue($target, metadata::DELETED_FIELD, $source->metadata_deleted);
         }
     }
 }

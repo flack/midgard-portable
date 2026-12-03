@@ -401,6 +401,60 @@ class mgdobjectTest extends testcase
         $this->assertFalse($refreshed->metadata->deleted);
     }
 
+    public function test_readonly_metadata_flags()
+    {
+        $topic = $this->make_object('midgard_topic');
+        $this->assert_api('create', $topic);
+
+        foreach (['deleted', 'isapproved', 'islocked'] as $flag) {
+            $topic->metadata->$flag = true;
+            $this->assertFalse($topic->metadata->$flag);
+            $topic->{'metadata_' . $flag} = true;
+            $this->assertFalse($topic->{'metadata_' . $flag});
+        }
+        $this->assert_api('update', $topic);
+
+        $refreshed = $this->make_object('midgard_topic', $topic->id);
+        $this->assertFalse($refreshed->metadata->deleted);
+        $this->assertFalse($refreshed->metadata->isapproved);
+        $this->assertFalse($refreshed->metadata->islocked);
+    }
+
+    public function test_create_ignores_readonly_metadata_flags()
+    {
+        $topic = $this->make_object('midgard_topic');
+        $topic->metadata->deleted = true;
+        $topic->metadata->isapproved = true;
+        $topic->metadata->islocked = true;
+        $this->assert_api('create', $topic);
+
+        $refreshed = $this->make_object('midgard_topic', $topic->id);
+        $this->assertFalse($refreshed->metadata->deleted);
+        $this->assertFalse($refreshed->metadata->isapproved);
+        $this->assertFalse($refreshed->metadata->islocked);
+    }
+
+    public function test_update_cannot_undelete()
+    {
+        $classname = connection::get_fqcn('midgard_topic');
+        $topic = $this->make_object('midgard_topic');
+        $this->assert_api('create', $topic);
+        $this->assert_api('delete', $topic);
+        $this->assertTrue($topic->metadata->deleted);
+
+        $topic->metadata->deleted = false;
+        $this->assertTrue($topic->metadata->deleted);
+        // update() of a deleted object fails anyway (the softdelete filter hides the row)
+        $topic->update();
+
+        $qb = new \midgard_query_builder($classname);
+        $qb->include_deleted();
+        $qb->add_constraint('id', '=', $topic->id);
+        $results = $qb->execute();
+        $this->assertCount(1, $results);
+        $this->assertTrue($results[0]->metadata->deleted);
+    }
+
     /**
      * Loading the child first makes the parent's QB result a Doctrine proxy, which the child's
      * delete()/undelete() must not invalidate, otherwise the parent's update gets lost silently

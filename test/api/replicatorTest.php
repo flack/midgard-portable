@@ -204,16 +204,19 @@ class midgard_replicatorTest extends testcase
         $this->assertSame('test', $refreshed->title);
         $this->assertNotEquals((string) $refreshed->metadata->imported, (string) $object->metadata->imported);
 
+        // simulate an incoming copy that is not deleted (metadata->deleted is read-only)
+        $xml = midgard_replicator::serialize($object);
         $this->assert_api('delete', $object);
-        $object->metadata->deleted = false;
-        $object->metadata->revised = new \midgard_datetime('now + 2 days');
-        $this->assertTrue(midgard_replicator::import_object($object), \midgard_connection::get_instance()->get_error_string());
+        $incoming = midgard_replicator::unserialize($xml)[0];
+        $this->assertFalse($incoming->metadata->deleted);
+        $incoming->metadata->revised = new \midgard_datetime('now + 2 days');
+        $this->assertTrue(midgard_replicator::import_object($incoming), \midgard_connection::get_instance()->get_error_string());
 
         $refreshed = $this->make_object('midgard_topic', $object->id);
         $this->assertSame('test', $refreshed->title);
         $this->assertFalse($refreshed->metadata->deleted);
 
-        $object->metadata->deleted = true;
+        $this->assertTrue($object->metadata->deleted);
         $object->metadata->revised = new \midgard_datetime('now + 3 days');
         $this->assertTrue(midgard_replicator::import_object($object), \midgard_connection::get_instance()->get_error_string());
 

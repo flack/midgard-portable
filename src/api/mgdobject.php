@@ -65,7 +65,8 @@ abstract class mgdobject extends dbobject
 
     public function __set($field, $value)
     {
-        if ($field == 'guid') {
+        if (   $field == 'guid'
+            || in_array($field, metadata_interface::READONLY_FIELDS, true)) {
             return;
         }
         parent::__set($field, $value);
