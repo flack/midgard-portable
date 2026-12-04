@@ -141,6 +141,21 @@ abstract class dbobject
         return property_exists($this, $field);
     }
 
+    public function __serialize() : array
+    {
+        $data = get_object_vars($this);
+        // ClassMetadata doesn't survive serialization, and it'll get lazily reinitialized later anyhow
+        unset($data['cm']);
+        return $data;
+    }
+
+    public function __unserialize(array $data) : void
+    {
+        foreach ($data as $name => $value) {
+            $this->$name = $value;
+        }
+    }
+
     protected function populate_from_entity(dbobject $entity)
     {
         $this->initialize();

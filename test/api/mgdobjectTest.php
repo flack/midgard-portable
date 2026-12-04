@@ -1644,6 +1644,38 @@ class mgdobjectTest extends testcase
         $this->assertEquals(0, $loaded->metadata->revision);
     }
 
+    public function test_php_serialize()
+    {
+        self::create_user();
+        $parent = $this->make_object('midgard_topic');
+        $this->assert_api('create', $parent);
+        $topic = $this->make_object('midgard_topic');
+        $topic->up = $parent->id;
+        $topic->title = 'old';
+        $this->assert_api('create', $topic);
+        $this->assertTrue($topic->lock());
+
+        $loaded = $this->make_object('midgard_topic', $topic->id);
+        $serialized = serialize($loaded);
+        $this->assertStringNotContainsString('ClassMetadata', $serialized);
+        $this->assertStringNotContainsString('classmetadata', $serialized);
+
+        $copy = unserialize($serialized);
+        $this->assertSame($topic->guid, $copy->guid);
+        $this->assertSame($parent->id, $copy->up);
+        $this->assertTrue($copy->is_locked());
+
+        $copy->title = 'new';
+        $this->assert_api('update', $copy);
+        $reloaded = $this->make_object('midgard_topic', $topic->id);
+        $this->assertSame('new', $reloaded->title);
+        $this->assertSame($parent->id, $reloaded->up);
+        $this->assertTrue($reloaded->is_locked());
+
+        $this->assert_api('delete', unserialize(serialize($reloaded)));
+        $this->assert_api('purge', unserialize($serialized));
+    }
+
     public function test__debugInfo()
     {
         $topic = $this->make_object('midgard_topic');
