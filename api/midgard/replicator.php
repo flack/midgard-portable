@@ -16,6 +16,7 @@ use Doctrine\Persistence\Mapping\ClassMetadata;
 use midgard\portable\api\error\exception;
 use midgard\portable\api\blob;
 use Doctrine\ORM\NoResultException;
+use Doctrine\DBAL\Types\Types;
 
 class midgard_replicator
 {
@@ -48,15 +49,7 @@ class midgard_replicator
             return false;
         }
 
-        $result = connection::get_em()
-            ->createQueryBuilder()
-            ->update(connection::get_fqcn($result['typename']), 'c')
-            ->set('c.metadata_exported', '?0')
-            ->setParameter(0, new midgard_datetime)
-            ->where('c.guid = ?1')
-            ->setParameter(1, $guid)
-            ->getQuery()
-            ->execute();
+        $result = self::set_timestamp('exported', $guid, connection::get_fqcn($result['typename']));
 
         exception::ok();
         return $result > 0;
@@ -219,11 +212,17 @@ class midgard_replicator
                 $dbobject->$name = $object->$name;
             }
         }
-        $dbobject->metadata->imported = new \midgard_datetime();
         if ($dbobject->id > 0) {
-            return $dbobject->update();
+            if (!$dbobject->update()) {
+                return false;
+            }
+            // update() doesn't write metadata_imported
+            self::set_timestamp('imported', $dbobject->guid, get_class($dbobject));
+            return true;
         }
 
+        // read-only in the API, so we have to bypass __set()
+        $cm->setFieldValue($dbobject, 'metadata_imported', new midgard_datetime);
         return $dbobject->create();
     }
 
@@ -237,6 +236,22 @@ class midgard_replicator
                 self::import_object($object, $force);
             }
         }
+    }
+
+    /**
+     * @return int the number of affected rows
+     */
+    private static function set_timestamp(string $field, string $guid, string $classname) : int
+    {
+        return connection::get_em()
+            ->createQueryBuilder()
+            ->update($classname, 'c')
+            ->set('c.metadata_' . $field, '?0')
+            ->setParameter(0, new midgard_datetime)
+            ->where('c.guid = ?1')
+            ->setParameter(1, $guid)
+            ->getQuery()
+            ->execute();
     }
 
     private static function import_blob(blob $blob, bool $force)
@@ -289,8 +304,13 @@ class midgard_replicator
                 foreach ($child as $mchild) {
                     $field = 'metadata_' . $mchild->getName();
                     if (in_array($field, metadata::READONLY_FIELDS, true)) {
-                        // read-only in the API, so we have to bypass __set()
-                        $cm->setFieldValue($object, $field, (bool) (string) $mchild);
+                        // read-only in the API, so we have to bypass __set() and its type conversion
+                        $value = match ($cm->getTypeOfField($field)) {
+                            Types::BOOLEAN => (bool) (string) $mchild,
+                            Types::DATETIME_MUTABLE => new midgard_datetime((string) $mchild),
+                            default => (string) $mchild,
+                        };
+                        $cm->setFieldValue($object, $field, $value);
                     } else {
                         $object->$field = (string) $mchild;
                     }

@@ -10,6 +10,7 @@ use midgard\portable\storage\connection;
 use midgard_connection;
 use midgard\portable\api\error\exception;
 use midgard\portable\api\mgdobject;
+use midgard\portable\storage\interfaces\metadata;
 use PHPUnit\Framework\Attributes\DataProvider;
 
 class mgdobjectTest extends testcase
@@ -281,6 +282,47 @@ class mgdobjectTest extends testcase
         $this->assertEquals('', $loaded->title);
     }
 
+    /**
+     * An object loaded before lock()/approve() through another instance must not undo them
+     */
+    public function test_update_keeps_lock_and_approval_from_other_instance()
+    {
+        $person = self::create_user();
+        $topic = $this->make_object('midgard_topic');
+        $this->assert_api('create', $topic);
+
+        $stale = $this->make_object('midgard_topic', $topic->id);
+        $other = $this->make_object('midgard_topic', $topic->id);
+        $this->assert_api('lock', $other);
+        $this->assert_api('approve', $other);
+
+        $stale->title = __FUNCTION__;
+        $this->assert_api('update', $stale);
+
+        $reloaded = $this->make_object('midgard_topic', $topic->id);
+        $this->assertSame(__FUNCTION__, $reloaded->title);
+        $this->assertTrue($reloaded->metadata->islocked);
+        $this->assertSame($person->guid, $reloaded->metadata->locker);
+        $this->assertSame($other->metadata->locked->format('c'), $reloaded->metadata->locked->format('c'));
+        $this->assertTrue($reloaded->metadata->isapproved);
+        $this->assertSame($person->guid, $reloaded->metadata->approver);
+        $this->assertSame($other->metadata->approved->format('c'), $reloaded->metadata->approved->format('c'));
+    }
+
+    public function test_update_without_changes()
+    {
+        $topic = $this->make_object('midgard_topic');
+        $this->assert_api('create', $topic);
+        $this->assertEquals(0, $topic->metadata->revision);
+
+        $this->assert_api('update', $topic);
+        $this->assert_api('update', $topic);
+
+        // every update() creates a revision
+        $this->assertEquals(2, $topic->metadata->revision);
+        $this->assertEquals(2, $this->make_object('midgard_topic', $topic->id)->metadata->revision);
+    }
+
     public function test_update_without_guid()
     {
         $topic = $this->make_object('midgard_topic');
@@ -420,37 +462,62 @@ class mgdobjectTest extends testcase
         $this->assertFalse($refreshed->metadata->deleted);
     }
 
-    public function test_readonly_metadata_flags()
+    /**
+     * A value for each field in metadata::READONLY_FIELDS that differs from what create() stores
+     */
+    private static function readonly_metadata_values() : array
+    {
+        return [
+            'deleted' => true,
+            'islocked' => true,
+            'isapproved' => true,
+            'creator' => 'f6b665f1984503790ed91f39b11b5392',
+            'locker' => 'f6b665f1984503790ed91f39b11b5392',
+            'approver' => 'f6b665f1984503790ed91f39b11b5392',
+            'created' => '2000-01-01 00:00:00',
+            'locked' => '2000-01-01 00:00:00',
+            'approved' => '2000-01-01 00:00:00',
+            'imported' => '2000-01-01 00:00:00',
+            'exported' => '2000-01-01 00:00:00',
+        ];
+    }
+
+    public function test_readonly_metadata()
     {
         $topic = $this->make_object('midgard_topic');
         $this->assert_api('create', $topic);
-
-        foreach (['deleted', 'isapproved', 'islocked'] as $flag) {
-            $topic->metadata->$flag = true;
-            $this->assertFalse($topic->metadata->$flag);
-            $topic->{'metadata_' . $flag} = true;
-            $this->assertFalse($topic->{'metadata_' . $flag});
+        $expected = [];
+        foreach (self::readonly_metadata_values() as $field => $value) {
+            $expected[$field] = (string) $topic->metadata->$field;
+            $topic->metadata->$field = $value;
+            $this->assertSame($expected[$field], (string) $topic->metadata->$field, $field . ' does not match');
+            $topic->{'metadata_' . $field} = $value;
+            $this->assertSame($expected[$field], (string) $topic->{'metadata_' . $field}, $field . ' does not match');
         }
         $this->assert_api('update', $topic);
 
         $refreshed = $this->make_object('midgard_topic', $topic->id);
-        $this->assertFalse($refreshed->metadata->deleted);
-        $this->assertFalse($refreshed->metadata->isapproved);
-        $this->assertFalse($refreshed->metadata->islocked);
+        foreach ($expected as $field => $value) {
+            $this->assertSame($value, (string) $refreshed->metadata->$field, $field . ' does not match');
+        }
     }
 
-    public function test_create_ignores_readonly_metadata_flags()
+    public function test_create_ignores_readonly_metadata()
     {
         $topic = $this->make_object('midgard_topic');
-        $topic->metadata->deleted = true;
-        $topic->metadata->isapproved = true;
-        $topic->metadata->islocked = true;
+        foreach (self::readonly_metadata_values() as $field => $value) {
+            $topic->metadata->$field = $value;
+        }
         $this->assert_api('create', $topic);
 
         $refreshed = $this->make_object('midgard_topic', $topic->id);
-        $this->assertFalse($refreshed->metadata->deleted);
-        $this->assertFalse($refreshed->metadata->isapproved);
-        $this->assertFalse($refreshed->metadata->islocked);
+        foreach (self::readonly_metadata_values() as $field => $value) {
+            $stored = $refreshed->metadata->$field;
+            if ($stored instanceof \DateTimeInterface) {
+                $stored = $stored->format('Y-m-d H:i:s');
+            }
+            $this->assertNotSame((string) $value, (string) $stored, $field);
+        }
     }
 
     public function test_update_cannot_undelete()

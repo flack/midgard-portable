@@ -57,11 +57,28 @@ class objectmanager
         $this->em->detach($entity);
         $merged = $this->em->merge($entity);
         $this->copy_associations($entity, $merged);
+        $this->reset_protected_metadata($merged);
         $this->em->persist($merged);
         $this->em->flush($merged);
         $this->em->detach($merged);
         $this->copy_metadata($merged, $entity);
         exception::ok();
+    }
+
+    /**
+     * We reset these to a) make them effectively readonly and b) prevent needless db writes
+     * on unchanged date values (Doctrine compares object identity, not the date it holds)
+     */
+    private function reset_protected_metadata(dbobject $merged)
+    {
+        if (!$merged instanceof metadata) {
+            return;
+        }
+        $cm = $this->em->getClassMetadata(get_class($merged));
+        $original = $this->em->getUnitOfWork()->getOriginalEntityData($merged);
+        foreach (metadata::READONLY_FIELDS as $field) {
+            $cm->setFieldValue($merged, $field, $original[$field]);
+        }
     }
 
     /**

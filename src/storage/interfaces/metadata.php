@@ -12,7 +12,14 @@ interface metadata
     const DELETED_FIELD = 'metadata_deleted';
 
     /**
-     * These can only be changed by (un)delete(), (un)approve() and (un)lock()
+     * Read-only fields ignored by update(). They are set internally
+     * when a corresponding function is called (delete/create/approve etc.)
      */
-    const READONLY_FIELDS = [self::DELETED_FIELD, 'metadata_isapproved', 'metadata_islocked'];
+    const READONLY_FIELDS = [
+        self::DELETED_FIELD,
+        'metadata_creator', 'metadata_created',
+        'metadata_locker', 'metadata_locked', 'metadata_islocked',
+        'metadata_approver', 'metadata_approved', 'metadata_isapproved',
+        'metadata_imported', 'metadata_exported',
+    ];
 }
