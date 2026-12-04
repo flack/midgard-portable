@@ -13,7 +13,7 @@ namespace midgard\portable\api;
  * @property string $name Key of the parameter
  * @property string $value Value of the parameter
  * @property string $parentguid GUID of the object the parameter extends
- * @property string $guid
+ * @property-read string $guid
  */
 class parameter extends mgdobject
 {

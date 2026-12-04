@@ -20,8 +20,8 @@ use Doctrine\DBAL\Types\Types;
 class date extends DateType
 {
     /**
-     * @param string $value
-     * @return midgard_datetime|mixed|null
+     * @param ?string $value
+     * @return midgard_datetime
      * @throws ConversionException
      */
     public function convertToPHPValue($value, AbstractPlatform $platform)

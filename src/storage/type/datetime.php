@@ -19,8 +19,8 @@ class datetime extends DateTimeType
     public const DEFAULT_DATE = '0001-01-01 00:00:00';
 
     /**
-     * @param string $value
-     * @return DateTime|mixed|null
+     * @param ?string $value
+     * @return midgard_datetime
      * @throws ConversionException
      */
     public function convertToPHPValue($value, AbstractPlatform $platform)

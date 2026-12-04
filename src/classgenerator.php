@@ -221,7 +221,8 @@ class classgenerator
                 if ($property->description) {
                     $line .= ' ' . trim($property->description);
                 }
-                $this->add_line(' * @property ' . $line, true);
+                $tag = ($name === 'guid' && $type->extends !== 'base_repligard') ? '@property-read' : '@property';
+                $this->add_line(' * ' . $tag . ' ' . $line, true);
             }
         }
         foreach ($type->get_mixins() as $name => $mixin) {

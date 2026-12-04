@@ -20,7 +20,7 @@ use midgard\portable\api\error\exception;
  * @property integer $authtypeid
  * @property integer $usertype
  * @property string $person
- * @property string $guid
+ * @property-read string $guid
  */
 class user extends dbobject
 {

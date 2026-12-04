@@ -39,10 +39,12 @@ class translator
         if (!isset(self::$typemap[$typeattribute])) {
             throw new \Exception('unknown type ' . $typeattribute);
         }
-        $search = ['unsigned ', 'guid', 'datetime', 'longtext', 'text'];
-        $replace = ['', 'string', 'midgard_datetime', 'string', 'string'];
-
-        return str_replace($search, $replace, $typeattribute);
+        return match ($typeattribute) {
+            'unsigned integer' => 'integer',
+            'guid', 'longtext', 'text' => 'string',
+            'datetime', 'date' => 'midgard_datetime',
+            default => $typeattribute,
+        };
     }
 
     public static function to_constant(string $typeattribute) : int

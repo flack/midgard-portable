@@ -14,7 +14,7 @@ namespace midgard\portable\api;
  * @property string $location Location of the attachment in the blob directory structure
  * @property string $mimetype MIME type of the attachment
  * @property string $parentguid GUID of the object the attachment is attached to
- * @property string $guid
+ * @property-read string $guid
  */
 class attachment extends mgdobject
 {
