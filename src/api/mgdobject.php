@@ -284,9 +284,11 @@ abstract class mgdobject extends dbobject
 
         foreach (['upfield', 'parentfield'] as $candidate) {
             if (!empty($this->cm->midgard[$candidate])) {
-                // TODO: This needs to be changed so that value is always numeric, since this is how midgard does it
                 if ($this->{$this->cm->midgard[$candidate]} === null) {
-                    $conditions->add($qb->expr()->isNull('c.' . $this->cm->midgard[$candidate]));
+                    $conditions->add($qb->expr()->orX(
+                        $qb->expr()->isNull('c.' . $this->cm->midgard[$candidate]),
+                        $qb->expr()->eq('c.' . $this->cm->midgard[$candidate], '0')
+                    ));
                 } else {
                     $conditions->add($qb->expr()->eq('c.' . $this->cm->midgard[$candidate], ':' . $this->cm->midgard[$candidate]));
                     $parameters[$this->cm->midgard[$candidate]] = $this->{$this->cm->midgard[$candidate]};

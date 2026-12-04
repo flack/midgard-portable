@@ -978,6 +978,20 @@ class mgdobjectTest extends testcase
         $this->assert_api('create', $sd5);
     }
 
+    public function test_uniquenames_legacy_empty_up()
+    {
+        $sd = $this->make_object('midgard_snippetdir');
+        $sd->name = __FUNCTION__;
+        $this->assert_api('create', $sd);
+        $table = self::$em->getClassMetadata(get_class($sd))->getTableName();
+        // simulate legacy mgd data
+        self::$em->getConnection()->executeStatement('UPDATE ' . $table . ' SET up = 0 WHERE id = ' . $sd->id);
+
+        $sd2 = $this->make_object('midgard_snippetdir');
+        $sd2->name = __FUNCTION__;
+        $this->assert_api('create', $sd2, MGD_ERR_OBJECT_NAME_EXISTS);
+    }
+
     public function test_uniquenames_update()
     {
         $parent = $this->make_object('midgard_snippetdir');
