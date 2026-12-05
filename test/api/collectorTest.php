@@ -266,6 +266,36 @@ class midgard_collectorTest extends testcase
         $this->assertFalse(array_key_exists("guid", $result));
     }
 
+    public function test_iterate()
+    {
+        $classname = connection::get_fqcn('midgard_topic');
+        $child = $this->make_object('midgard_topic');
+        $child->name = __FUNCTION__;
+        $child->up = self::$_topic->id;
+        $child->metadata_revision = 3;
+        $child->create();
+
+        $mc = new \midgard_collector($classname, 'id', $child->id);
+        $mc->set_key_property('guid');
+        $mc->add_value_property('name');
+        $mc->add_value_property('up');
+        $mc->add_value_property('metadata.revision');
+
+        $expected = [
+            $child->guid => [
+                'name' => __FUNCTION__,
+                'up' => self::$_topic->id,
+                'revision' => 3,
+            ]
+        ];
+        $this->assertSame($expected, iterator_to_array($mc->iterate()));
+
+        // execute() and iterate() work in either order and give the same result
+        $this->assertTrue($mc->execute());
+        $this->assertSame($expected, iterator_to_array($mc->iterate()));
+        $this->assertSame($expected[$child->guid], $mc->get($child->guid));
+    }
+
     public function test_get_subkey()
     {
         $classname = connection::get_fqcn('midgard_topic');

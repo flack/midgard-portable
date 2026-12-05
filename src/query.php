@@ -9,6 +9,7 @@ namespace midgard\portable;
 
 use midgard\portable\storage\connection;
 use midgard\portable\api\error\exception;
+use Doctrine\ORM\Query as ORMQuery;
 use Doctrine\ORM\Query\Expr\Join;
 use Doctrine\ORM\QueryBuilder;
 use Doctrine\ORM\Query\Expr\Composite;
@@ -37,6 +38,39 @@ abstract class query
     }
 
     abstract public function execute();
+
+    /**
+     * Iterate over the results one row at a time instead of loading them all at once
+     */
+    public function iterate() : iterable
+    {
+        $query = $this->prepare_query();
+        $resultset = $this->run_query($query->toIterable(...));
+        foreach ($resultset as $i => $result) {
+            [$key, $value] = $this->convert_result($i, $result);
+            yield $key => $value;
+        }
+    }
+
+    protected function prepare_query() : ORMQuery
+    {
+        $this->check_groups();
+        return $this->qb->getQuery();
+    }
+
+    /**
+     * Convert one result row into the key and value returned to the caller
+     *
+     * By default, rows are entities: they are detached and keep their position as key
+     *
+     * @param int $i Position of the row in the result set
+     * @return array{0: int|string, 1: mixed}
+     */
+    protected function convert_result(int $i, mixed $result) : array
+    {
+        $this->qb->getEntityManager()->detach($result);
+        return [$i, $result];
+    }
 
     public function get_doctrine() : QueryBuilder
     {

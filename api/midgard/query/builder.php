@@ -42,23 +42,4 @@ class midgard_query_builder extends query
         }
         return $result;
     }
-
-    /**
-     * @return midgard\portable\api\mgdobject[]
-     */
-    public function iterate()
-    {
-        $query = $this->prepare_query();
-        $resultset = $this->run_query($query->toIterable(...));
-        foreach ($resultset as $result) {
-            $this->qb->getEntityManager()->detach($result);
-            yield $result;
-        }
-    }
-
-    private function prepare_query() : \Doctrine\ORM\Query
-    {
-        $this->check_groups();
-        return $this->qb->getQuery();
-    }
 }

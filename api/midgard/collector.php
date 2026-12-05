@@ -8,6 +8,7 @@
 use midgard\portable\api\error\exception;
 use midgard\portable\storage\connection;
 use midgard\portable\query;
+use Doctrine\ORM\Query as ORMQuery;
 
 class midgard_collector extends midgard_query_builder
 {
@@ -84,7 +85,20 @@ class midgard_collector extends midgard_query_builder
         if ($this->_results !== null) {
             return false;
         }
-        $this->check_groups();
+        $query = $this->prepare_query();
+        $results = $this->run_query($query->getArrayResult(...));
+
+        // map results by current key property
+        $this->_results = [];
+        foreach ($results as $i => $result) {
+            [$key, $values] = $this->convert_result($i, $result);
+            $this->_results[$key] = $values;
+        }
+        return true;
+    }
+
+    protected function prepare_query() : ORMQuery
+    {
         $properties = $this->value_properties;
         if (!isset($this->value_properties[$this->key_property])) {
             try {
@@ -93,35 +107,32 @@ class midgard_collector extends midgard_query_builder
                 throw new exception('Property "' . $this->key_property . '" not found in "' . $this->classname . '"', exception::INVALID_PROPERTY, $e);
             }
         }
-
         $this->qb->select(implode(", ", $properties));
-        $results = $this->run_query($this->qb->getQuery()->getArrayResult(...));
 
+        return parent::prepare_query()->setHydrationMode(ORMQuery::HYDRATE_ARRAY);
+    }
+
+    protected function convert_result(int $i, mixed $result) : array
+    {
         $cm = connection::get_em()->getClassMetadata($this->classname);
-        // map results by current key property
-        $results_map = [];
-        foreach ($results as $result) {
-            foreach ($result as $key => &$value) {
-                // for metadata fields remove the "metadata_" prefix
-                if (str_contains($key, "metadata_")) {
-                    $result[str_replace("metadata_", "", $key)] = $value;
-                    unset($result[$key]);
-                }
-                // TODO: find out why Doctrine doesn't do this on its own
-                if ($cm->hasAssociation($key)) {
-                    $value = (int) $value;
-                }
+        foreach ($result as $key => &$value) {
+            // for metadata fields remove the "metadata_" prefix
+            if (str_contains($key, "metadata_")) {
+                $result[str_replace("metadata_", "", $key)] = $value;
+                unset($result[$key]);
             }
-            $key = $result[$this->key_property];
-            if (!isset($this->value_properties[$this->key_property])) {
-                unset($result[$this->key_property]);
+            // IDENTITY() results are typed as string by Doctrine. Most PDO drivers return
+            // ints natively since PHP 8.1, but just to be safe...
+            // @todo check this again if we ever get to orm 3+
+            if ($cm->hasAssociation($key)) {
+                $value = (int) $value;
             }
-
-            $results_map[$key] = $result;
         }
-
-        $this->_results = $results_map;
-        return true;
+        $key = $result[$this->key_property];
+        if (!isset($this->value_properties[$this->key_property])) {
+            unset($result[$this->key_property]);
+        }
+        return [$key, $result];
     }
 
     /**
