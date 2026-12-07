@@ -738,6 +738,35 @@ class midgard_query_builderTest extends testcase
         $qb = new \midgard_query_builder($classname);
         $qb->add_constraint('up', 'IN', [1, 0]);
         $this->assertEquals(1, $qb->count(), "We should find one topic");
+
+        $qb = new \midgard_query_builder($classname);
+        $qb->add_constraint('up', '=', 0);
+        $this->assertEquals(1, $qb->count(), "We should find one topic");
+
+        $qb = new \midgard_query_builder($classname);
+        $qb->add_constraint('up', '=', '0');
+        $this->assertEquals(1, $qb->count(), "We should find one topic");
+
+        $qb = new \midgard_query_builder($classname);
+        $qb->add_constraint('up', 'IN', [0]);
+        $this->assertEquals(1, $qb->count(), "We should find one topic");
+
+        $qb = new \midgard_query_builder($classname);
+        $qb->add_constraint('up', 'NOT IN', [1, 0]);
+        $this->assertEquals(0, $qb->count(), "We should not find any topics");
+
+        $qb = new \midgard_query_builder($classname);
+        $qb->add_constraint('up', '<=', 0);
+        $this->assertEquals(1, $qb->count(), "We should find one topic");
+
+        $qb = new \midgard_query_builder($classname);
+        $qb->add_constraint('up', '<', 0);
+        $this->assertEquals(0, $qb->count(), "We should not find any topics");
+
+        $qb = new \midgard_query_builder($classname);
+        $qb->add_constraint('up', '=', 0);
+        $results = $qb->execute();
+        $this->assertSame(0, $results[0]->up);
     }
 
     public function test_in_constraint()

@@ -21,6 +21,7 @@ use Symfony\Component\Console\Input\InputOption;
 use Doctrine\DBAL\Schema\Column;
 use Doctrine\DBAL\Schema\SchemaDiff;
 use Doctrine\DBAL\Schema\Schema as dbal_schema;
+use Doctrine\ORM\Mapping\ClassMetadata;
 
 /**
  * (Re)generate mapping information from MgdSchema XMLs
@@ -163,6 +164,32 @@ class schema extends Command
     }
 
     /**
+     * Midgard stored empty links as 0, while Doctrine uses NULL
+     *
+     * Returns the number of updated rows
+     */
+    public static function normalize_links(ClassMetadata $cm) : int
+    {
+        $em = connection::get_em();
+        $conn = $em->getConnection();
+        $platform = $conn->getDatabasePlatform();
+        $quoter = $em->getConfiguration()->getQuoteStrategy();
+        $table = $quoter->getTableName($cm, $platform);
+        $count = 0;
+
+        foreach ($cm->getAssociationNames() as $name) {
+            if (   $cm->isIdentifier($name)
+                || !$cm->isAssociationWithSingleJoinColumn($name)) {
+                continue;
+            }
+            $join_column = $cm->getAssociationMapping($name)['joinColumns'][0];
+            $column = $quoter->getJoinColumnName($join_column, $cm, $platform);
+            $count += (int) $conn->executeStatement('UPDATE ' . $table . ' SET ' . $column . ' = NULL WHERE ' . $column . ' = 0');
+        }
+        return $count;
+    }
+
+    /**
      * Binary columns are identified by comment in the schema, but have a collation in the database. Its
      * name depends on table charset and DB version, so we reduce it to the comment for comparing
      */
@@ -196,10 +223,29 @@ class schema extends Command
 
         $sql = $conn->getDatabasePlatform()->getAlterSchemaSQL($diff);
 
-        if (empty($sql)) {
-            return;
+        if (!empty($sql)) {
+            $this->execute_updates($sql, $output, $force);
         }
 
+        $normalized = 0;
+        foreach ($to_update as $cm) {
+            try {
+                $normalized += self::normalize_links($cm);
+            } catch (\Exception $e) {
+                if (!$force) {
+                    throw $e;
+                }
+                $output->writeln('<error>' . $e->getMessage() . '</error>');
+            }
+        }
+        if ($normalized > 0) {
+            $output->writeln('Converted <info>' . $normalized . '</info> empty links from 0 to NULL');
+        }
+    }
+
+    private function execute_updates(array $sql, OutputInterface $output, bool $force)
+    {
+        $conn = connection::get_em()->getConnection();
         $output->writeln('Executing <info>' . count($sql) . '</info> updates');
         $progress = new ProgressBar($output);
         $progress->start(count($sql));

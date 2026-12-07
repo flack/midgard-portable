@@ -12,6 +12,7 @@ use midgard\portable\command\emprovider;
 use midgard\portable\driver;
 use midgard\portable\storage\connection;
 use Doctrine\DBAL\Configuration;
+use Doctrine\DBAL\Platforms\AbstractMySQLPlatform;
 use Doctrine\DBAL\DriverManager;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Doctrine\DBAL\Schema\DefaultSchemaManagerFactory;
@@ -259,6 +260,31 @@ class schemaTest extends testcase
         $row = $this->fetch_row('SELECT name, phone FROM grp');
         $this->assertSame('test', $row['name']);
         $this->assertEmpty($row['phone']);
+    }
+
+    public function test_legacy_empty_links_are_normalized()
+    {
+        $this->run_command();
+        $this->create_group('test1');
+        $this->create_group('test2');
+        $this->execute_sql('UPDATE grp SET owner = 0');
+        $conn = connection::get_em()->getConnection();
+        if ($conn->getDatabasePlatform() instanceof AbstractMySQLPlatform) {
+            // Simulate legacy Midgard
+            $this->execute_sql('ALTER TABLE grp MODIFY owner INT(11) NOT NULL DEFAULT 0');
+        }
+
+        $output = $this->run_command();
+        $this->assertStringContainsString('Converted 2 empty links', $output);
+        $this->assertSame(2, (int) $conn->fetchOne('SELECT COUNT(*) FROM grp WHERE owner IS NULL'));
+
+        $qb = new \midgard_query_builder(connection::get_fqcn('midgard_group'));
+        $qb->add_constraint('owner', '=', 0);
+        $results = $qb->execute();
+        $this->assertCount(2, $results);
+        $this->assertSame(0, $results[0]->owner);
+
+        $this->assertStringNotContainsString('Converted', $this->run_command());
     }
 
     /**

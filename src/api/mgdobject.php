@@ -510,11 +510,7 @@ abstract class mgdobject extends dbobject
         ];
 
         if (empty($up)) {
-            // If the database was created by Midgard, it might contain 0 instead of NULL, so...
-            $empty_conditions = $qb->expr()->orX()
-                ->add($qb->expr()->isNull('c.' . $upfield))
-                ->add($qb->expr()->eq('c.' . $upfield, '0'));
-            $conditions->add($empty_conditions);
+            $conditions->add($qb->expr()->isNull('c.' . $upfield));
         } else {
             $conditions->add($qb->expr()->eq('c.' . $upfield, ':' . $upfield));
             $parameters[$upfield] = $up;

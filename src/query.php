@@ -126,9 +126,7 @@ abstract class query
         } elseif (!in_array($operator, self::COMPARISON_OPERATORS, true)) {
             throw new exception('Invalid operator');
         }
-        $this->parameters++;
         $this->get_current_group()->add($this->build_constraint($name, $operator, $value));
-        $this->qb->setParameter($this->parameters, $value);
     }
 
     public function add_order(string $name, string $direction = 'ASC') : bool
@@ -308,37 +306,61 @@ abstract class query
     protected function build_constraint(string $name, string $operator, $value)
     {
         $parsed = $this->parse_constraint_name($name);
-        $expression = $operator . ' ?' . $this->parameters;
-
-        if (in_array($operator, ['IN', 'NOT IN'], true)) {
-            $expression = $operator . '( ?' . $this->parameters . ')';
-        }
-
         $cm = connection::get_em()->getClassMetadata($parsed['targetclass']);
         if ($cm->hasAssociation($parsed['column'])) {
-            // There seems to be no way to make Doctrine accept default values for association fields,
-            // so we need a silly workaround for existing DBs to treat null and 0 as equivalent
-            $is_empty_value = in_array($value, [0, null], true)
-                || (is_array($value) && array_search(0, $value) !== false);
+            return $this->build_link_constraint($parsed['name'], $operator, $value);
+        }
+        return $parsed['name'] . ' ' . $this->bind($operator, $value);
+    }
 
-            $add_null = match($operator) {
-                '=', 'IN' => $is_empty_value,
-                '<>', 'NOT IN' => !$is_empty_value,
-                '<' => $value > 0,
-                '<=' => $value >= 0,
-                '>' => $value < 0,
-                '>=' => $value <= 0,
-                default => false
-            };
-
-            if ($add_null) {
-                return $this->qb->expr()->orX()
-                    ->add($parsed['name'] . ' IS NULL')
-                    ->add($parsed['name'] . ' ' . $expression);
+    /**
+     * Empty links are stored as NULL, but the API represents them as 0, so we have to translate
+     */
+    private function build_link_constraint(string $name, string $operator, $value)
+    {
+        $expr = $this->qb->expr();
+        if (in_array($operator, ['IN', 'NOT IN'], true)) {
+            $ids = array_values(array_filter($value));
+            $has_empty = count($ids) < count($value);
+            if (empty($ids)) {
+                return $name . ($operator === 'IN' ? ' IS NULL' : ' IS NOT NULL');
             }
+            $constraint = $name . ' ' . $this->bind($operator, $ids);
+            if ($has_empty === ($operator === 'IN')) {
+                // NULL never matches IN or NOT IN, so we have to add it explicitly where it should be included
+                return $expr->orX($constraint, $name . ' IS NULL');
+            }
+            return $constraint;
         }
 
-        return $parsed['name'] . ' ' . $expression;
+        if (empty($value) && in_array($operator, ['=', '<>'], true)) {
+            return $name . ($operator === '=' ? ' IS NULL' : ' IS NOT NULL');
+        }
+
+        $constraint = $name . ' ' . $this->bind($operator, $value);
+        // Comparisons with NULL are never true, so include empty links where 0 would match
+        $include_empty = match($operator) {
+            '<>' => true,
+            '<' => 0 < $value,
+            '<=' => 0 <= $value,
+            '>' => 0 > $value,
+            '>=' => 0 >= $value,
+            default => false
+        };
+        if ($include_empty) {
+            return $expr->orX($constraint, $name . ' IS NULL');
+        }
+        return $constraint;
+    }
+
+    private function bind(string $operator, $value) : string
+    {
+        $this->parameters++;
+        $this->qb->setParameter($this->parameters, $value);
+        if (in_array($operator, ['IN', 'NOT IN'], true)) {
+            return $operator . ' (?' . $this->parameters . ')';
+        }
+        return $operator . ' ?' . $this->parameters;
     }
 
     protected function check_groups()
