@@ -813,6 +813,96 @@ class midgard_query_builderTest extends testcase
         $this->assertEquals($article->id, $results[0]->id);
     }
 
+    private function create_forest() : array
+    {
+        $this->purge_all('midgard_topic');
+        $structure = [
+            'a' => 0,
+                'a1' => 'a',
+                    'a1x' => 'a1',
+                'a2' => 'a',
+            'b' => 0,
+                'b1' => 'b',
+            'c' => 0
+        ];
+        $topics = [];
+        foreach ($structure as $name => $up) {
+            $topics[$name] = $this->make_object('midgard_topic');
+            $topics[$name]->name = $name;
+            if ($up) {
+                $topics[$name]->up = $topics[$up]->id;
+            }
+            $this->assert_api('create', $topics[$name]);
+        }
+        self::$em->clear();
+        return $topics;
+    }
+
+    private function intree(string $classname, string $field, $value) : array
+    {
+        $qb = new \midgard_query_builder($classname);
+        $qb->add_constraint($field, 'INTREE', $value);
+        $names = array_column($qb->execute(), 'name');
+        sort($names);
+        return $names;
+    }
+
+    public function test_intree_multiple_ids()
+    {
+        extract($this->create_forest());
+        $class = get_class($a);
+
+        $this->assertSame(['a1', 'a1x', 'a2', 'b1'], $this->intree($class, 'up', [$a->id, $b->id]));
+        $this->assertSame(['a1x', 'b1'], $this->intree($class, 'up', [$a1->id, $b->id]));
+        $this->assertSame(['b1'], $this->intree($class, 'up', [$b->id, $c->id]));
+    }
+
+    public function test_intree_overlapping_ids()
+    {
+        extract($this->create_forest());
+        $class = get_class($a);
+
+        // a1 is below a: its subtree must not show up twice
+        $this->assertSame(['a1', 'a1x', 'a2'], $this->intree($class, 'up', [$a->id, $a1->id]));
+        $this->assertSame(['a1', 'a1x', 'a2'], $this->intree($class, 'up', [$a1->id, $a->id]));
+        $this->assertSame(['a1', 'a1x', 'a2'], $this->intree($class, 'up', [$a->id, $a->id]));
+
+        $qb = new \midgard_query_builder($class);
+        $qb->add_constraint('up', 'INTREE', [$a->id, $a1->id]);
+        $this->assertSame(3, $qb->count());
+    }
+
+    public function test_intree_circular_links()
+    {
+        extract($this->create_forest());
+        $class = get_class($a);
+
+        // a1 -> a1x -> a1 (the API doesn't allow this, but the data might contain it anyway)
+        self::$em->createQuery('UPDATE ' . $class . ' c SET c.up = ?0 WHERE c.id = ?1')
+            ->execute([$a1x->id, $a1->id]);
+
+        $this->assertSame(['a1', 'a1x'], $this->intree($class, 'up', $a1->id));
+        $this->assertSame(['a2'], $this->intree($class, 'up', $a->id));
+    }
+
+    public function test_intree_multiple_ids_link_to_other_type()
+    {
+        extract($this->create_forest());
+        $this->purge_all('midgard_article');
+        $class = connection::get_fqcn('midgard_article');
+        foreach (['a1x', 'a2', 'b', 'c'] as $name) {
+            $article = $this->make_object('midgard_article');
+            $article->name = 'in_' . $name;
+            $article->topic = $$name->id;
+            $this->assertTrue($article->create());
+        }
+        self::$em->clear();
+
+        $this->assertSame(['in_a1x', 'in_a2', 'in_b'], $this->intree($class, 'topic', [$a->id, $b->id]));
+        $this->assertSame(['in_a1x', 'in_c'], $this->intree($class, 'topic', [$a1->id, $c->id]));
+        $this->assertSame(['in_a1x', 'in_a2'], $this->intree($class, 'topic.up', [$a->id, $b->id]));
+    }
+
     public function test_intree_invalid_field()
     {
         $classname = connection::get_fqcn('midgard_topic');

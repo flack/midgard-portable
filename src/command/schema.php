@@ -11,7 +11,6 @@ use midgard\portable\storage\connection;
 use midgard\portable\classgenerator;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputInterface;
-use Symfony\Component\Console\Input\InputArgument;
 use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Console\Helper\ProgressBar;
 use Symfony\Component\Console\Question\Question;
@@ -30,11 +29,18 @@ class schema extends Command
 {
     public bool $connected = false;
 
+    private readonly emprovider $provider;
+
+    public function __construct(?emprovider $provider = null)
+    {
+        $this->provider = $provider ?? new emprovider;
+        parent::__construct();
+    }
+
     protected function configure() : void
     {
         $this->setName('schema')
             ->setDescription('(Re)generate mapping information from MgdSchema XMLs')
-            ->addArgument('config', InputArgument::OPTIONAL, 'Full path to midgard-portable config file')
             ->addOption('force', null, InputOption::VALUE_NONE, 'Ignore errors from DB')
             ->addOption('delete', null, InputOption::VALUE_NONE, 'Delete columns/tables that are not defined in mgdschema');
     }
@@ -42,21 +48,17 @@ class schema extends Command
     protected function execute(InputInterface $input, OutputInterface $output) : int
     {
         if (!$this->connected) {
-            $path = $input->getArgument('config');
-            if (empty($path)) {
-                if (file_exists(OPENPSA_PROJECT_BASEDIR . 'config/midgard-portable.inc.php')) {
-                    $path = OPENPSA_PROJECT_BASEDIR . 'config/midgard-portable.inc.php';
-                } else {
-                    $dialog = $this->getHelper('question');
-                    $path = $dialog->ask($input, $output, new Question('<question>Enter path to config file</>'));
-                }
+            $path = $this->provider->find_config();
+            if ($path === null) {
+                $dialog = $this->getHelper('question');
+                $path = $dialog->ask($input, $output, new Question('<question>Enter path to config file</>'));
             }
             if (!file_exists($path)) {
                 throw new \RuntimeException('Config file ' . $path . ' not found');
             }
             //we have to delay startup so that we can delete the entity class file before it gets included
             connection::set_autostart(false);
-            require $path;
+            emprovider::load_config($path);
         }
 
         $mgd_config = midgard_connection::get_instance()->config;

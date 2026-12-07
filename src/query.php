@@ -114,7 +114,13 @@ abstract class query
             }
 
             $value = (array) $value;
-            $value = array_merge($value, $this->get_child_ids($target, $upfield, $value));
+            if (in_array(0, $value)) {
+                // everything in a tree will eventually lead back to root (i.e. zero), so
+                // get_child_ids would collect every id in the table, which is the same
+                // as not setting a constraint at all
+                return;
+            }
+            $value = $this->get_tree_ids($target, $upfield, $value);
         } elseif (in_array($operator, ['IN', 'NOT IN'], true)) {
             $value = array_values($value);
         } elseif (!in_array($operator, self::COMPARISON_OPERATORS, true)) {
@@ -342,21 +348,30 @@ abstract class query
         }
     }
 
-    private function get_child_ids(string $targetclass, string $fieldname, array $parent_values) : array
+    private function get_tree_ids(string $targetclass, string $fieldname, array $parent_values) : array
     {
-        $qb = connection::get_em()->createQueryBuilder();
-        $qb->from($targetclass, 'c')
-            ->where('c.' . $fieldname . ' IN (?0)')
-            ->setParameter(0, $parent_values)
-            ->select("c.id");
+        $found = array_fill_keys($parent_values, true);
+        $to_check = array_keys($found);
 
-        $results = $this->run_query($qb->getQuery()->getScalarResult(...));
+        while (!empty($to_check)) {
+            $qb = connection::get_em()->createQueryBuilder();
+            $qb->from($targetclass, 'c')
+                ->where('c.' . $fieldname . ' IN (?0)')
+                ->setParameter(0, $to_check)
+                ->select("c.id");
 
-        $ids = array_map('current', $results);
-        if (!empty($ids)) {
-            $ids = array_merge($ids, $this->get_child_ids($targetclass, $fieldname, $ids));
+            $results = $this->run_query($qb->getQuery()->getScalarResult(...));
+
+            $to_check = [];
+            foreach ($results as $row) {
+                $id = current($row);
+                if (!isset($found[$id])) {
+                    $found[$id] = true;
+                    $to_check[] = $id;
+                }
+            }
         }
 
-        return $ids;
+        return array_keys($found);
     }
 }

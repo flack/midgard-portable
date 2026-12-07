@@ -15,9 +15,4 @@ if (!defined('OPENPSA_PROJECT_BASEDIR')) {
     define('OPENPSA_PROJECT_BASEDIR', dirname($path, 2) . '/');
 }
 
-use Symfony\Component\Console\Application;
-use midgard\portable\command;
-
-$console = new Application('midgard-portable', mgd_version());
-$console->addCommands([new command\schema]);
-$console->run();
+(new midgard\portable\command\application)->run();

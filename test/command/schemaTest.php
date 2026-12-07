@@ -8,6 +8,7 @@
 namespace midgard\portable\test;
 
 use midgard\portable\command\schema;
+use midgard\portable\command\emprovider;
 use midgard\portable\driver;
 use midgard\portable\storage\connection;
 use Doctrine\DBAL\Configuration;
@@ -136,10 +137,9 @@ class schemaTest extends testcase
 
     public function test_run()
     {
-        $command = new schema;
-        $input = new ArrayInput(['config' => __DIR__ . '/__files/config.php']);
+        $command = new schema(new emprovider(__DIR__ . '/__files/config.php'));
         $output = new BufferedOutput;
-        $this->assertSame(Command::SUCCESS, $command->run($input, $output));
+        $this->assertSame(Command::SUCCESS, $command->run(new ArrayInput([]), $output));
 
         $this->assertStringStartsWith('Creating 5 new tables', $output->fetch());
         $vardir = dirname(__DIR__) . '/__output/commandTest/var/';
@@ -150,10 +150,10 @@ class schemaTest extends testcase
 
     public function test_missing_config()
     {
-        $command = new schema;
+        $command = new schema(new emprovider(__DIR__ . '/__files/nonexistent.php'));
         $this->expectException(\RuntimeException::class);
         $this->expectExceptionMessage('not found');
-        $command->run(new ArrayInput(['config' => __DIR__ . '/__files/nonexistent.php']), new BufferedOutput);
+        $command->run(new ArrayInput([]), new BufferedOutput);
     }
 
     public function test_rerun_without_changes()
