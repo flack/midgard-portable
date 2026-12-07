@@ -199,6 +199,10 @@ abstract class mgdobject extends dbobject
             exception::invalid_property_value("Can not update '" . get_class($this) . "'. Object's guid is empty.");
             return false;
         }
+        if ($this instanceof metadata_interface && $this->{metadata_interface::DELETED_FIELD}) {
+            exception::object_deleted();
+            return false;
+        }
         if (   !$this->check_parent()
             || !$this->check_fields()) {
             return false;

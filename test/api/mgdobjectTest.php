@@ -530,8 +530,7 @@ class mgdobjectTest extends testcase
 
         $topic->metadata->deleted = false;
         $this->assertTrue($topic->metadata->deleted);
-        // update() of a deleted object fails anyway (the softdelete filter hides the row)
-        $topic->update();
+        $this->assert_api('update', $topic, MGD_ERR_OBJECT_DELETED);
 
         $qb = new \midgard_query_builder($classname);
         $qb->include_deleted();
