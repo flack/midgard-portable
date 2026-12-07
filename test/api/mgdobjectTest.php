@@ -1017,6 +1017,43 @@ class mgdobjectTest extends testcase
         $this->assert_api('update', $sd2);
     }
 
+    public function test_uniquenames_update_compares_stored_values()
+    {
+        $parent = $this->make_object('midgard_snippetdir');
+        $parent->name = __FUNCTION__;
+        $this->assert_api('create', $parent);
+
+        $other_parent = $this->make_object('midgard_snippetdir');
+        $other_parent->name = __FUNCTION__ . '-other';
+        $this->assert_api('create', $other_parent);
+
+        $sd = $this->make_object('midgard_snippetdir');
+        $sd->name = __FUNCTION__ . '-1';
+        $sd->up = $parent->id;
+        $this->assert_api('create', $sd);
+
+        $sd3 = $this->make_object('midgard_snippetdir');
+        $sd3->name = $sd->name;
+        $sd3->up = $other_parent->id;
+        $this->assert_api('create', $sd3);
+
+        $sd3_copy = $this->make_object('midgard_snippetdir', $sd3->id);
+        $sd3_copy->name = __FUNCTION__ . '-3';
+        $this->assert_api('update', $sd3_copy);
+        $sd4 = $this->make_object('midgard_snippetdir');
+        $sd4->name = $sd->name;
+        $sd4->up = $other_parent->id;
+        $this->assert_api('create', $sd4);
+        // sd4 has taken the name sd3_copy freed, so sd3 can't get it back
+        $this->assert_api('update', $sd3, MGD_ERR_OBJECT_NAME_EXISTS);
+
+        $sd3->name = __FUNCTION__ . '-3';
+        $this->assert_api('update', $sd3);
+        $sd3->name = $sd->name;
+        $sd3->up = $parent->id;
+        $this->assert_api('update', $sd3, MGD_ERR_OBJECT_NAME_EXISTS);
+    }
+
     public function test_get_by_path()
     {
         $sd = $this->make_object('midgard_snippetdir');

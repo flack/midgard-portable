@@ -46,7 +46,10 @@ class objectmanager
         exception::ok();
     }
 
-    public function update(dbobject $entity)
+    /**
+     * @param ?\Closure $postmerge_check Can abort the update by returning false
+     */
+    public function update(dbobject $entity, ?\Closure $postmerge_check = null) : bool
     {
         // The entity may still be managed if it was loaded through Doctrine directly.
         // We detach and merge to have consistent Midgard API behavior, i.e. we persist
@@ -56,6 +59,10 @@ class objectmanager
         // unclear if the fix was really exhaustive.
         $this->em->detach($entity);
         $merged = $this->em->merge($entity);
+        if ($postmerge_check && !$postmerge_check($this->em->getUnitOfWork()->getOriginalEntityData($merged))) {
+            $this->em->detach($merged);
+            return false;
+        }
         $this->copy_associations($entity, $merged);
         $this->reset_protected_metadata($merged);
         $this->em->persist($merged);
@@ -63,6 +70,7 @@ class objectmanager
         $this->em->detach($merged);
         $this->copy_metadata($merged, $entity);
         exception::ok();
+        return true;
     }
 
     /**
@@ -75,9 +83,9 @@ class objectmanager
             return;
         }
         $cm = $this->em->getClassMetadata(get_class($merged));
-        $original = $this->em->getUnitOfWork()->getOriginalEntityData($merged);
+        $oed = $this->em->getUnitOfWork()->getOriginalEntityData($merged);
         foreach (metadata::READONLY_FIELDS as $field) {
-            $cm->setFieldValue($merged, $field, $original[$field]);
+            $cm->setFieldValue($merged, $field, $oed[$field]);
         }
     }
 

@@ -200,21 +200,17 @@ abstract class mgdobject extends dbobject
             return false;
         }
         if (   !$this->check_parent()
-            || !$this->is_unique()) {
-            return false;
-        }
-        if (!$this->check_fields()) {
+            || !$this->check_fields()) {
             return false;
         }
         try {
             $om = new objectmanager(connection::get_em());
-            $om->update($this);
+            // Run is_unique when we have a managed entity so that we can skip a query when nothing changed
+            return $om->update($this, $this->is_unique(...));
         } catch (\Exception $e) {
             exception::internal($e);
             return false;
         }
-
-        return true;
     }
 
     /**
@@ -252,9 +248,12 @@ abstract class mgdobject extends dbobject
         return true;
     }
 
-    private function is_unique() : bool
+    /**
+     * @param ?array $oed UOW's OriginalEntityData
+     */
+    private function is_unique(?array $oed = null) : bool
     {
-        if (empty($this->cm->midgard['unique_fields'])) {
+        if (!$this->needs_unique_check($oed)) {
             return true;
         }
 
@@ -308,6 +307,31 @@ abstract class mgdobject extends dbobject
             return false;
         }
         return true;
+    }
+
+    private function needs_unique_check(?array $oed) : bool
+    {
+        if (empty($this->cm->midgard['unique_fields'])) {
+            return false;
+        }
+
+        if ($oed === null) {
+            return true;
+        }
+        $fields = $this->cm->midgard['unique_fields'];
+        foreach (['upfield', 'parentfield'] as $candidate) {
+            if (!empty($this->cm->midgard[$candidate])) {
+                $fields[] = $this->cm->midgard[$candidate];
+                break;
+            }
+        }
+        $normalize = fn($value) => $value instanceof dbobject ? $value->id : $value;
+        foreach ($fields as $field) {
+            if ($normalize($oed[$field]) !== $normalize($this->$field)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private function check_parent() : bool

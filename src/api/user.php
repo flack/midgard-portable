@@ -142,18 +142,20 @@ class user extends dbobject
             exception::invalid_property_value();
             return false;
         }
-        if (!$this->is_unique()) {
-            exception::duplicate();
-            return false;
-        }
         try {
             $om = new objectmanager(connection::get_em());
-            $om->update($this);
+            // Run is_unique when we have a managed entity so that we can skip a query when nothing changed
+            return $om->update($this, function (array $oed) : bool {
+                if (!$this->is_unique($oed)) {
+                    exception::duplicate();
+                    return false;
+                }
+                return true;
+            });
         } catch (\Exception $e) {
             exception::internal($e);
             return false;
         }
-        return true;
     }
 
     public function delete() : bool
@@ -174,10 +176,18 @@ class user extends dbobject
         return true;
     }
 
-    protected function is_unique() : bool
+    /**
+     * @param ?array $oed UOW's OriginalEntityData
+     */
+    protected function is_unique(?array $oed = null) : bool
     {
         if (   empty($this->login)
             || empty($this->authtype)) {
+            return true;
+        }
+        if (   $oed !== null
+            && $oed['login'] === $this->login
+            && $oed['authtype'] === $this->authtype) {
             return true;
         }
 
