@@ -52,8 +52,8 @@ class objectmanager
     public function update(dbobject $entity, ?\Closure $postmerge_check = null) : bool
     {
         // The entity may still be managed if it was loaded through Doctrine directly.
-        // We detach and merge to have consistent Midgard API behavior, i.e. we persist
-        // all fields, not only the ones changed in the object itself.
+        // We detach and merge to have consistent Midgard API behavior, i.e. make Doctrine
+        // compare our object to the current db state, not the entity it tracks since who knows when.
         // Originally, this was added as a workaround to stale UnitOfWork state (see
         // https://github.com/doctrine/orm/issues/3037), which was closed as fixed, but it's
         // unclear if the fix was really exhaustive.
