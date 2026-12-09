@@ -19,6 +19,7 @@ use Doctrine\ORM\EntityManager;
 use Doctrine\DBAL\Types\Type;
 use Monolog\Logger;
 use Monolog\Handler\StreamHandler;
+use Monolog\Processor\IntrospectionProcessor;
 use midgard_connection;
 use midgard\portable\storage\filter\softdelete;
 use midgard\portable\storage\manager\factory as manager_factory;
@@ -191,6 +192,7 @@ class connection
         if ($level === Logger::DEBUG) {
             $logger = new Logger('doctrine');
             $logger->pushHandler(new StreamHandler($midgard->config->logfilename, $level));
+            $logger->pushProcessor(new IntrospectionProcessor($level, ['Doctrine\\']));
             $config->setMiddlewares([new Middleware($logger)]);
         }
 
@@ -224,7 +226,9 @@ class connection
                     throw exception::user_data('Log directory could not be created');
                 }
                 self::$logger = new Logger('midgard-portable');
-                self::$logger->pushHandler(new StreamHandler($midgard->config->logfilename, self::$loglevels[$midgard->get_loglevel()]));
+                $level = self::$loglevels[$midgard->get_loglevel()];
+                self::$logger->pushHandler(new StreamHandler($midgard->config->logfilename, $level));
+                self::$logger->pushProcessor(new IntrospectionProcessor($level));
             } else {
                 throw exception::user_data('log filename not set in config');
             }
