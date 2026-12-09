@@ -117,10 +117,7 @@ abstract class dbobject
                 return $this->$field;
             }
             // legacy mgd api: Only return link identifiers
-            if (is_object($this->$field)) {
-                return (int) $this->$field->id;
-            }
-            return 0;
+            return (int) $this->$field?->id;
         }
         if (   $this->$field === null
             && $this->cm->isIdentifier($field)) {
