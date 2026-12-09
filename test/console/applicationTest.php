@@ -7,7 +7,7 @@
 
 namespace midgard\portable\test;
 
-use midgard\portable\command\application;
+use midgard\portable\console\application;
 use midgard\portable\storage\connection;
 use Doctrine\ORM\Tools\SchemaTool;
 use Symfony\Component\Console\Command\Command;

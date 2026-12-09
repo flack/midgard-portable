@@ -15,4 +15,4 @@ if (!defined('OPENPSA_PROJECT_BASEDIR')) {
     define('OPENPSA_PROJECT_BASEDIR', dirname($path, 2) . '/');
 }
 
-(new midgard\portable\command\application)->run();
+(new midgard\portable\console\application)->run();

@@ -7,7 +7,7 @@
 
 namespace midgard\portable\test\connection;
 
-use midgard\portable\command\schema;
+use midgard\portable\console\command\schema;
 use midgard\portable\storage\connection;
 use midgard\portable\storage\subscriber;
 use PHPUnit\Framework\TestCase;

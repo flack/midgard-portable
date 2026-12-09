@@ -7,8 +7,9 @@
 
 namespace midgard\portable\test;
 
-use midgard\portable\command\schema;
-use midgard\portable\command\emprovider;
+use midgard\portable\console\command\schema;
+use midgard\portable\console\command\normalize;
+use midgard\portable\console\emprovider;
 use midgard\portable\driver;
 use midgard\portable\storage\connection;
 use Doctrine\DBAL\Configuration;
@@ -88,11 +89,31 @@ class schemaTest extends testcase
     private function run_command(array $options = [], int $verbosity = OutputInterface::VERBOSITY_NORMAL) : string
     {
         connection::set_autostart(false);
-        $driver = new driver([TESTDIR . '__files/membership/'], self::VARDIR, 'schemaUpdateTest');
-        connection::initialize($driver, $this->get_db_config(), true);
+        $this->initialize();
 
         $command = new schema;
         $command->connected = true;
+        return $this->execute_command($command, $options, $verbosity);
+    }
+
+    /**
+     * Runs the normalize-db command against the test database
+     */
+    private function run_normalize() : string
+    {
+        connection::set_autostart(true);
+        $this->initialize();
+        return $this->execute_command(new normalize, []);
+    }
+
+    private function initialize()
+    {
+        $driver = new driver([TESTDIR . '__files/membership/'], self::VARDIR, 'schemaUpdateTest');
+        connection::initialize($driver, $this->get_db_config(), true);
+    }
+
+    private function execute_command(Command $command, array $options, int $verbosity = OutputInterface::VERBOSITY_NORMAL) : string
+    {
         $output = new BufferedOutput($verbosity);
         $this->assertSame(Command::SUCCESS, $command->run(new ArrayInput($options), $output));
         return $output->fetch();
@@ -284,8 +305,8 @@ class schemaTest extends testcase
             $this->execute_sql('ALTER TABLE grp MODIFY owner INT(11) NOT NULL DEFAULT 0');
         }
 
-        $this->assertStringNotContainsString('Converted', $this->run_command());
-        $output = $this->run_command(['--normalize-db' => true]);
+        $this->run_command();
+        $output = $this->run_normalize();
         $this->assertStringContainsString('Converted 2 empty links', $output);
         $this->assertSame(2, (int) $conn->fetchOne('SELECT COUNT(*) FROM grp WHERE owner IS NULL'));
 
@@ -295,7 +316,7 @@ class schemaTest extends testcase
         $this->assertCount(1, $results);
         $this->assertSame(0, $results[0]->owner);
 
-        $this->assertStringNotContainsString('Converted', $this->run_command(['--normalize-db' => true]));
+        $this->assertStringNotContainsString('Converted', $this->run_normalize());
     }
 
     public function test_legacy_empty_datetimes_are_normalized()
@@ -315,8 +336,8 @@ class schemaTest extends testcase
             $this->execute_sql("ALTER TABLE grp MODIFY metadata_locked DATETIME NOT NULL DEFAULT '0000-00-00 00:00:00'");
         }
 
-        $this->assertStringNotContainsString('Converted', $this->run_command());
-        $output = $this->run_command(['--normalize-db' => true]);
+        $this->run_command();
+        $output = $this->run_normalize();
         $this->assertStringContainsString('Converted 4 empty datetimes', $output);
         $conn = connection::get_em()->getConnection();
         $this->assertSame(2, (int) $conn->fetchOne("SELECT COUNT(*) FROM grp WHERE metadata_locked = '0001-01-01 00:00:00' AND metadata_approved = '0001-01-01 00:00:00'"));
@@ -325,7 +346,7 @@ class schemaTest extends testcase
         $group->get_by_id((int) $conn->fetchOne('SELECT MIN(id) FROM grp'));
         $this->assertSame('0001-01-01 00:00:00', $group->metadata->locked->format('Y-m-d H:i:s'));
 
-        $this->assertStringNotContainsString('Converted', $this->run_command(['--normalize-db' => true]));
+        $this->assertStringNotContainsString('Converted', $this->run_normalize());
     }
 
     /**

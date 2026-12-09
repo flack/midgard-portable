@@ -10,7 +10,7 @@ use Doctrine\ORM\Tools\SchemaTool;
 use Doctrine\ORM\Mapping\MappingException;
 use midgard\portable\storage\connection;
 use Doctrine\ORM\EntityManager;
-use midgard\portable\command\schema;
+use midgard\portable\console\command\schema;
 
 class midgard_storage
 {

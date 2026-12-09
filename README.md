@@ -121,6 +121,14 @@ It works very much like the `midgard-schema` tool of old, i.e. it will generate 
 
 By default, it uses `config/midgard-portable.inc.php` in the project root. You can pass a different config file with `--config=/path/to/config.php`. If neither exists, `schema` asks for the path.
 
+When migrating a database from legacy Midgard, run this once after `schema`:
+
+```
+./bin/vendor/midgard-portable normalize-db
+```
+
+It converts values that Midgard used for empty fields to the ones `midgard-portable` expects (`0` in links becomes `NULL`, `0000-00-00 00:00:00` in datetimes becomes `0001-01-01 00:00:00`).
+
 `midgard-portable` also offers those Doctrine commands that work with MgdSchema mappings:
 
 - `orm:info`, `orm:mapping:describe`, `orm:validate-schema`: inspect the mapping

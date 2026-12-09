@@ -5,8 +5,10 @@
  * @license http://www.gnu.org/licenses/lgpl.html GNU Lesser General Public License
  */
 
-namespace midgard\portable\command;
+namespace midgard\portable\console;
 
+use midgard\portable\console\command\normalize;
+use midgard\portable\console\command\schema;
 use Symfony\Component\Console\Application as base_application;
 use Doctrine\DBAL\Tools\Console\Command\RunSqlCommand;
 use Doctrine\ORM\Tools\Console\Command;
@@ -26,6 +28,7 @@ class application extends base_application
         $provider = $this->provider = new emprovider;
         $this->addCommands([
             new schema($provider),
+            new normalize($provider),
             new Command\InfoCommand($provider),
             new Command\MappingDescribeCommand($provider),
             new Command\ValidateSchemaCommand($provider),

@@ -5,7 +5,7 @@
  * @license http://www.gnu.org/licenses/lgpl.html GNU Lesser General Public License
  */
 
-namespace midgard\portable\command;
+namespace midgard\portable\console;
 
 use midgard\portable\storage\connection;
 use Doctrine\ORM\EntityManagerInterface;
