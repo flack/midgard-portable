@@ -93,7 +93,6 @@ abstract class query
     public function add_constraint(string $name, string $operator, $value)
     {
         if ($operator === 'INTREE') {
-            $operator = 'IN';
             $targetclass = $this->classname;
             $fieldname = $name;
 
@@ -121,8 +120,24 @@ abstract class query
                 return;
             }
             $value = $this->get_tree_ids($target, $upfield, $value);
-        } elseif (in_array($operator, ['IN', 'NOT IN'], true)) {
+            $operator = 'IN';
+        }
+
+        if (in_array($operator, ['IN', 'NOT IN'], true)) {
             $value = array_values($value);
+            if ($value === []) {
+                // Passing this to Doctrine leads to logically wrong results, so we only
+                // validate the property name. We can skip adding (LEFT) joins for links,
+                // but not for attachments/parameters, since those are INNER and thus
+                // still affect the result
+                $this->parse_constraint_name($name, false);
+                if ($operator === 'IN') {
+                    // IN [] filters out everything
+                    $this->get_current_group()->add('1 = 0');
+                }
+                // NOT IN [] does not filter out anything
+                return;
+            }
         } elseif (!in_array($operator, self::COMPARISON_OPERATORS, true)) {
             throw new exception('Invalid operator');
         }
@@ -256,7 +271,7 @@ abstract class query
         return $this->join_tables[$key];
     }
 
-    protected function parse_constraint_name(string $name) : array
+    protected function parse_constraint_name(string $name, bool $add_link_joins = true) : array
     {
         $current_table = 'c';
         $targetclass = $this->classname;
@@ -279,7 +294,9 @@ abstract class query
                         throw exception::invalid_property($part);
                     }
                     $targetclass = $mrp->get_link_name($part);
-                    $current_table = $this->add_join($current_table, $mrp, $part);
+                    if ($add_link_joins) {
+                        $current_table = $this->add_join($current_table, $mrp, $part);
+                    }
                 }
             }
             // mrp only gives us non-namespaced classnames, so we make it an alias

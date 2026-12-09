@@ -805,6 +805,52 @@ class midgard_query_builderTest extends testcase
         $this->assertEquals($topics[0]->id, $results[0]->id);
     }
 
+    public function test_empty_in_constraint()
+    {
+        self::$em->clear();
+        $classname = connection::get_fqcn('midgard_topic');
+        $this->purge_all('midgard_topic');
+        $topics = $this->_create_topics(__FUNCTION__);
+        self::$em->clear();
+
+        $qb = new \midgard_query_builder($classname);
+        $qb->add_constraint('id', 'IN', []);
+        $this->assertEquals(0, $qb->count());
+
+        $qb = new \midgard_query_builder($classname);
+        $qb->add_constraint('up', 'IN', []);
+        $this->assertEquals(0, $qb->count());
+
+        $qb = new \midgard_query_builder($classname);
+        $qb->add_constraint('up.name', 'IN', []);
+        $this->assertEquals(0, $qb->count());
+
+        $qb = new \midgard_query_builder($classname);
+        $qb->begin_group('OR');
+            $qb->add_constraint('up', 'IN', []);
+            $qb->add_constraint('id', '=', $topics[0]->id);
+        $qb->end_group();
+        $this->assertEquals(1, $qb->count());
+
+        $qb = new \midgard_query_builder($classname);
+        $qb->add_constraint('id', 'NOT IN', []);
+        $this->assertEquals(3, $qb->count());
+
+        // includes the topic with empty up link
+        $qb = new \midgard_query_builder($classname);
+        $qb->add_constraint('up', 'NOT IN', []);
+        $this->assertEquals(3, $qb->count());
+
+        $qb = new \midgard_query_builder($classname);
+        $qb->add_constraint('up.name', 'NOT IN', []);
+        $this->assertEquals(3, $qb->count());
+
+        $qb = new \midgard_query_builder($classname);
+        $this->assertFalse($qb->add_constraint('nonexistent', 'NOT IN', []));
+        $this->assertFalse($qb->add_constraint('up.nonexistent', 'NOT IN', []));
+        $this->assertFalse($qb->add_constraint('nonexistent.name', 'NOT IN', []));
+    }
+
     public function test_intree_constraint()
     {
         self::$em->clear();
@@ -840,6 +886,29 @@ class midgard_query_builderTest extends testcase
         $results = $qb->execute();
         $this->assertCount(1, $results);
         $this->assertEquals($article->id, $results[0]->id);
+    }
+
+    public function test_intree_empty()
+    {
+        self::$em->clear();
+        $classname = connection::get_fqcn('midgard_topic');
+        $this->purge_all('midgard_topic');
+        $topics = $this->_create_topics(__FUNCTION__);
+        self::$em->clear();
+
+        $qb = new \midgard_query_builder($classname);
+        $qb->add_constraint('up', 'INTREE', []);
+        $this->assertEquals(0, $qb->count());
+
+        $qb = new \midgard_query_builder($classname);
+        $qb->begin_group('OR');
+            $qb->add_constraint('up', 'INTREE', []);
+            $qb->add_constraint('id', '=', $topics[0]->id);
+        $qb->end_group();
+        $this->assertEquals(1, $qb->count());
+
+        $qb = new \midgard_query_builder($classname);
+        $this->assertFalse($qb->add_constraint('name', 'INTREE', []));
     }
 
     private function create_forest() : array
