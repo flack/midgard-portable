@@ -18,6 +18,9 @@ use Symfony\Component\Console\Question\Question;
 use midgard_storage;
 use midgard_connection;
 use Doctrine\ORM\Tools\SchemaTool;
+use Doctrine\ORM\Mapping\ClassMetadata;
+use Doctrine\DBAL\ArrayParameterType;
+use Doctrine\DBAL\Platforms\AbstractMySQLPlatform;
 use Symfony\Component\Console\Input\InputOption;
 use Doctrine\DBAL\Schema\Column;
 use Doctrine\DBAL\Schema\SchemaDiff;
@@ -122,9 +125,47 @@ class schema extends Command
         }
         $i = $this->generate_proxyfiles($cms);
         $output->writeln('Generated <info>' . $i . '</> proxies');
+        $this->check_charsets($cms, $output);
 
         $output->writeln('Done');
         return Command::SUCCESS;
+    }
+
+    /**
+     * Check if table charsets differs from the connection's
+     */
+    private function check_charsets(array $cms, OutputInterface $output)
+    {
+        $conn = connection::get_em()->getConnection();
+        if (!$conn->getDatabasePlatform() instanceof AbstractMySQLPlatform) {
+            return;
+        }
+        $connection_charset = $conn->fetchOne('SELECT @@character_set_connection');
+        $tables = array_unique(array_map(fn(ClassMetadata $cm) => $cm->getTableName(), $cms));
+        $collations = $conn->fetchAllKeyValue(
+            'SELECT TABLE_NAME, TABLE_COLLATION FROM information_schema.TABLES
+             WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME IN (?)',
+            [$tables],
+            [ArrayParameterType::STRING]
+        );
+
+        $mismatches = [];
+        foreach ($collations as $table => $collation) {
+            $charset = strtok((string) $collation, '_');
+            if (strtolower($charset) !== strtolower($connection_charset)) {
+                $mismatches[$charset][] = $table;
+            }
+        }
+        if (empty($mismatches)) {
+            return;
+        }
+        ksort($mismatches);
+        $output->writeln('<comment>Connection charset ' . $connection_charset . ' does not match the one in these tables:</comment>');
+        foreach ($mismatches as $charset => $names) {
+            sort($names);
+            $output->writeln('  ' . $charset . ': ' . implode(', ', $names));
+        }
+        $output->writeln('<comment>To remove this note, set "charset" in the DB config, or convert the tables</comment>');
     }
 
     private function generate_proxyfiles(array $cms) : int

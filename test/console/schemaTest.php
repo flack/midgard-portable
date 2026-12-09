@@ -192,6 +192,7 @@ class schemaTest extends testcase
             $output = $this->run_command($options);
             $this->assertStringNotContainsString('Creating', $output);
             $this->assertStringNotContainsString('Executing', $output);
+            $this->assertStringNotContainsString('charset', $output);
             $this->assertStringContainsString('Done', $output);
         }
     }
@@ -287,6 +288,24 @@ class schemaTest extends testcase
         $row = $this->fetch_row('SELECT name, phone FROM grp');
         $this->assertSame('test', $row['name']);
         $this->assertEmpty($row['phone']);
+    }
+
+    public function test_charset_mismatch_is_reported()
+    {
+        $this->run_command();
+        if (!connection::get_em()->getConnection()->getDatabasePlatform() instanceof AbstractMySQLPlatform) {
+            $this->markTestSkipped('MySQL only');
+        }
+        $this->execute_sql(
+            'ALTER TABLE grp CONVERT TO CHARACTER SET latin1',
+            'ALTER TABLE member CONVERT TO CHARACTER SET latin1',
+            'ALTER TABLE person CONVERT TO CHARACTER SET utf8mb3'
+        );
+
+        $output = $this->run_command();
+        $this->assertStringContainsString('Connection charset utf8mb4 does not match the one in these tables', $output);
+        $this->assertStringContainsString('latin1: grp, member', $output);
+        $this->assertStringContainsString('utf8mb3: person', $output);
     }
 
     public function test_legacy_empty_links_are_normalized()
