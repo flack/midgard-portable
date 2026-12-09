@@ -99,11 +99,11 @@ class schemaTest extends testcase
     /**
      * Runs the normalize-db command against the test database
      */
-    private function run_normalize() : string
+    private function run_normalize(array $options = []) : string
     {
         connection::set_autostart(true);
         $this->initialize();
-        return $this->execute_command(new normalize, []);
+        return $this->execute_command(new normalize, $options);
     }
 
     private function initialize()
@@ -306,6 +306,41 @@ class schemaTest extends testcase
         $this->assertStringContainsString('Connection charset utf8mb4 does not match the one in these tables', $output);
         $this->assertStringContainsString('latin1: grp, member', $output);
         $this->assertStringContainsString('utf8mb3: person', $output);
+    }
+
+    public function test_charsets_are_converted()
+    {
+        $this->run_command();
+        $conn = connection::get_em()->getConnection();
+        if (!$conn->getDatabasePlatform() instanceof AbstractMySQLPlatform) {
+            $this->assertStringContainsString('only supported on MySQL', $this->run_normalize(['--charset' => true]));
+            return;
+        }
+        $this->execute_sql(
+            'ALTER TABLE grp CONVERT TO CHARACTER SET latin1',
+            "ALTER TABLE grp ADD bin_field VARCHAR(10) CHARACTER SET latin1 COLLATE latin1_bin NOT NULL DEFAULT 'x' COMMENT 'test'",
+            'ALTER TABLE person CONVERT TO CHARACTER SET utf8mb3'
+        );
+
+        $this->assertStringNotContainsString('Converted', $this->run_normalize());
+        $output = $this->run_normalize(['--charset' => true]);
+        $this->assertStringContainsString('Converted 2 tables to charset utf8mb4', $output);
+
+        $collations = $conn->fetchAllKeyValue(
+            "SELECT TABLE_NAME, TABLE_COLLATION FROM information_schema.TABLES
+             WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME IN ('grp', 'person')"
+        );
+        foreach ($collations as $collation) {
+            $this->assertStringStartsWith('utf8mb4_', $collation);
+        }
+        $column = $conn->fetchAssociative(
+            "SELECT COLLATION_NAME, IS_NULLABLE, COLUMN_DEFAULT, COLUMN_COMMENT FROM information_schema.COLUMNS
+             WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'grp' AND COLUMN_NAME = 'bin_field'"
+        );
+        $this->assertSame(['COLLATION_NAME' => 'utf8mb4_bin', 'IS_NULLABLE' => 'NO', 'COLUMN_DEFAULT' => 'x', 'COLUMN_COMMENT' => 'test'], $column);
+
+        $this->assertStringNotContainsString('charset', $this->run_command());
+        $this->assertStringNotContainsString('Converted', $this->run_normalize(['--charset' => true]));
     }
 
     public function test_legacy_empty_links_are_normalized()

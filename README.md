@@ -129,6 +129,8 @@ When migrating a database from legacy Midgard, run this once after `schema`:
 
 It converts values that Midgard used for empty fields to the ones `midgard-portable` expects (`0` in links becomes `NULL`, `0000-00-00 00:00:00` in datetimes becomes `0001-01-01 00:00:00`).
 
+On MySQL, `--charset` also converts tables whose charset differs from the connection's (the `schema` command lists them). Binary columns keep their `_bin` collation.
+
 `midgard-portable` also offers those Doctrine commands that work with MgdSchema mappings:
 
 - `orm:info`, `orm:mapping:describe`, `orm:validate-schema`: inspect the mapping
