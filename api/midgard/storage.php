@@ -125,7 +125,6 @@ class midgard_storage
             foreach ($sql as $sql_line) {
                 $conn->executeQuery($sql_line);
             }
-            schema::normalize_links($cm);
 
             self::generate_proxyfile($cm);
 

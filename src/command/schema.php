@@ -22,6 +22,8 @@ use Doctrine\DBAL\Schema\Column;
 use Doctrine\DBAL\Schema\SchemaDiff;
 use Doctrine\DBAL\Schema\Schema as dbal_schema;
 use Doctrine\ORM\Mapping\ClassMetadata;
+use Doctrine\DBAL\Types\Types;
+use midgard\portable\storage\type\datetime;
 
 /**
  * (Re)generate mapping information from MgdSchema XMLs
@@ -31,6 +33,8 @@ class schema extends Command
     public bool $connected = false;
 
     private readonly emprovider $provider;
+
+    private bool $force = false;
 
     public function __construct(?emprovider $provider = null)
     {
@@ -43,7 +47,8 @@ class schema extends Command
         $this->setName('schema')
             ->setDescription('(Re)generate mapping information from MgdSchema XMLs')
             ->addOption('force', null, InputOption::VALUE_NONE, 'Ignore errors from DB')
-            ->addOption('delete', null, InputOption::VALUE_NONE, 'Delete columns/tables that are not defined in mgdschema');
+            ->addOption('delete', null, InputOption::VALUE_NONE, 'Delete columns/tables that are not defined in mgdschema')
+            ->addOption('normalize-db', null, InputOption::VALUE_NONE, 'Convert legacy Midgard values (0 in empty links, 0000-00-00 00:00:00 in empty datetimes)');
     }
 
     protected function execute(InputInterface $input, OutputInterface $output) : int
@@ -86,7 +91,7 @@ class schema extends Command
              && midgard_connection::get_instance()->get_error_string() != 'MGD_ERR_OK') {
             throw new \Exception("Failed to create base database structures" . midgard_connection::get_instance()->get_error_string());
         }
-        $force = $input->getOption('force');
+        $this->force = $input->getOption('force');
         $to_update = [];
         $to_create = [];
 
@@ -108,7 +113,7 @@ class schema extends Command
             try {
                 $tool->createSchema($to_create);
             } catch (\Exception $e) {
-                if (!$force) {
+                if (!$this->force) {
                     throw $e;
                 }
                 $output->writeln('<error>' . $e->getMessage() . '</>');
@@ -116,7 +121,11 @@ class schema extends Command
         }
         if (!empty($to_update)) {
             $delete = $input->getOption('delete');
-            $this->process_updates($from, $to_update, $output, $force, $delete);
+            $this->process_updates($from, $to_update, $output, $delete);
+        }
+        // This has to run after the updates, since link columns might not have been nullable before
+        if ($input->getOption('normalize-db') && !empty($to_update)) {
+            $this->normalize_db($to_update, $output);
         }
         $i = $this->generate_proxyfiles($cms);
         $output->writeln('Generated <info>' . $i . '</> proxies');
@@ -137,7 +146,7 @@ class schema extends Command
      */
     public static function diff(dbal_schema $from, dbal_schema $to, bool $delete = false) : SchemaDiff
     {
-        self::normalize_binary_columns($from);
+        self::modify_binary_columns($from);
         $comparator = connection::get_em()->getConnection()->createSchemaManager()->createComparator();
         $diff = $comparator->compareSchemas($from, $to);
 
@@ -164,36 +173,10 @@ class schema extends Command
     }
 
     /**
-     * Midgard stored empty links as 0, while Doctrine uses NULL
-     *
-     * Returns the number of updated rows
-     */
-    public static function normalize_links(ClassMetadata $cm) : int
-    {
-        $em = connection::get_em();
-        $conn = $em->getConnection();
-        $platform = $conn->getDatabasePlatform();
-        $quoter = $em->getConfiguration()->getQuoteStrategy();
-        $table = $quoter->getTableName($cm, $platform);
-        $count = 0;
-
-        foreach ($cm->getAssociationNames() as $name) {
-            if (   $cm->isIdentifier($name)
-                || !$cm->isAssociationWithSingleJoinColumn($name)) {
-                continue;
-            }
-            $join_column = $cm->getAssociationMapping($name)['joinColumns'][0];
-            $column = $quoter->getJoinColumnName($join_column, $cm, $platform);
-            $count += (int) $conn->executeStatement('UPDATE ' . $table . ' SET ' . $column . ' = NULL WHERE ' . $column . ' = 0');
-        }
-        return $count;
-    }
-
-    /**
      * Binary columns are identified by comment in the schema, but have a collation in the database. Its
      * name depends on table charset and DB version, so we reduce it to the comment for comparing
      */
-    private static function normalize_binary_columns(dbal_schema $schema)
+    private static function modify_binary_columns(dbal_schema $schema)
     {
         foreach ($schema->getTables() as $table) {
             foreach ($table->getColumns() as $column) {
@@ -212,7 +195,7 @@ class schema extends Command
         }
     }
 
-    private function process_updates(dbal_schema $from, array $to_update, OutputInterface $output, $force, $delete)
+    private function process_updates(dbal_schema $from, array $to_update, OutputInterface $output, $delete)
     {
         $em = connection::get_em();
         $conn = $em->getConnection();
@@ -224,26 +207,11 @@ class schema extends Command
         $sql = $conn->getDatabasePlatform()->getAlterSchemaSQL($diff);
 
         if (!empty($sql)) {
-            $this->execute_updates($sql, $output, $force);
-        }
-
-        $normalized = 0;
-        foreach ($to_update as $cm) {
-            try {
-                $normalized += self::normalize_links($cm);
-            } catch (\Exception $e) {
-                if (!$force) {
-                    throw $e;
-                }
-                $output->writeln('<error>' . $e->getMessage() . '</error>');
-            }
-        }
-        if ($normalized > 0) {
-            $output->writeln('Converted <info>' . $normalized . '</info> empty links from 0 to NULL');
+            $this->execute_updates($sql, $output);
         }
     }
 
-    private function execute_updates(array $sql, OutputInterface $output, bool $force)
+    private function execute_updates(array $sql, OutputInterface $output)
     {
         $conn = connection::get_em()->getConnection();
         $output->writeln('Executing <info>' . count($sql) . '</info> updates');
@@ -259,7 +227,7 @@ class schema extends Command
             try {
                 $conn->executeQuery($sql_line);
             } catch (\Exception $e) {
-                if (!$force) {
+                if (!$this->force) {
                     throw $e;
                 }
                 $progress->clear();
@@ -271,5 +239,79 @@ class schema extends Command
         }
         $progress->finish();
         $output->writeln('');
+    }
+
+    private function normalize_db(array $to_update, OutputInterface $output)
+    {
+        // deleted objects have to be converted, too
+        $filters = connection::get_em()->getFilters();
+        $filters->disable('softdelete');
+        try {
+            $normalized = $this->normalize($to_update, $output, $this->normalize_links(...));
+            if ($normalized > 0) {
+                $output->writeln('Converted <info>' . $normalized . '</info> empty links from 0 to NULL');
+            }
+            $normalized = $this->normalize($to_update, $output, $this->normalize_datetimes(...));
+            if ($normalized > 0) {
+                $output->writeln('Converted <info>' . $normalized . '</info> empty datetimes from 0000-00-00 00:00:00 to 0001-01-01 00:00:00');
+            }
+        } finally {
+            $filters->enable('softdelete');
+        }
+    }
+
+    private function normalize(array $cms, OutputInterface $output, callable $callback) : int
+    {
+        $normalized = 0;
+        foreach ($cms as $cm) {
+            try {
+                $normalized += $callback($cm);
+            } catch (\Exception $e) {
+                if (!$this->force) {
+                    throw $e;
+                }
+                $output->writeln('<error>' . $e->getMessage() . '</error>');
+            }
+        }
+        return $normalized;
+    }
+
+    /**
+     * Midgard stored empty links as 0, while Doctrine uses NULL
+     *
+     * @return int The number of updated rows
+     */
+    private function normalize_links(ClassMetadata $cm) : int
+    {
+        $count = 0;
+        foreach ($cm->getAssociationNames() as $name) {
+            if (   $cm->isIdentifier($name)
+                || !$cm->isAssociationWithSingleJoinColumn($name)) {
+                continue;
+            }
+            $count += (int) connection::get_em()
+                ->createQuery('UPDATE ' . $cm->name . ' c SET c.' . $name . ' = NULL WHERE c.' . $name . ' = 0')
+                ->execute();
+        }
+        return $count;
+    }
+
+    /**
+     * Midgard 1 stored empty datetimes as 0000-00-00 00:00:00, while we use 0001-01-01 00:00:00
+     *
+     * @return int The number of updated rows
+     */
+    private function normalize_datetimes(ClassMetadata $cm) : int
+    {
+        $count = 0;
+        foreach ($cm->getFieldNames() as $name) {
+            if ($cm->getTypeOfField($name) !== Types::DATETIME_MUTABLE) {
+                continue;
+            }
+            $count += (int) connection::get_em()
+                ->createQuery('UPDATE ' . $cm->name . ' c SET c.' . $name . ' = :empty WHERE c.' . $name . ' = :zero')
+                ->execute(['empty' => datetime::DEFAULT_DATE, 'zero' => '0000-00-00 00:00:00']);
+        }
+        return $count;
     }
 }

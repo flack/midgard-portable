@@ -42,6 +42,8 @@ class schemaTest extends testcase
      * The update tests need a database that survives multiple connections (so in-memory won't do), and
      * they need it for themselves, because --delete drops all tables that are not part of the schema
      */
+    private bool $legacy_sql_mode = false;
+
     private function get_db_config() : array
     {
         $config = ['driver' => 'pdo_sqlite'];
@@ -52,6 +54,10 @@ class schemaTest extends testcase
             return ['driver' => 'pdo_sqlite', 'path' => self::VARDIR . '/test.sqlite'];
         }
         $config['dbname'] .= '_schema';
+        if ($this->legacy_sql_mode) {
+            // Legacy Midgard databases contain zero dates, which MySQL rejects in strict mode
+            $config['driverOptions'][\PDO::MYSQL_ATTR_INIT_COMMAND] = "SET SESSION sql_mode = ''";
+        }
         return $config;
     }
 
@@ -267,24 +273,59 @@ class schemaTest extends testcase
         $this->run_command();
         $this->create_group('test1');
         $this->create_group('test2');
-        $this->execute_sql('UPDATE grp SET owner = 0');
+        $this->execute_sql(
+            'UPDATE grp SET owner = 0',
+            // deleted objects have to be converted, too
+            "UPDATE grp SET metadata_deleted = 1 WHERE name = 'test2'"
+        );
         $conn = connection::get_em()->getConnection();
         if ($conn->getDatabasePlatform() instanceof AbstractMySQLPlatform) {
             // Simulate legacy Midgard
             $this->execute_sql('ALTER TABLE grp MODIFY owner INT(11) NOT NULL DEFAULT 0');
         }
 
-        $output = $this->run_command();
+        $this->assertStringNotContainsString('Converted', $this->run_command());
+        $output = $this->run_command(['--normalize-db' => true]);
         $this->assertStringContainsString('Converted 2 empty links', $output);
         $this->assertSame(2, (int) $conn->fetchOne('SELECT COUNT(*) FROM grp WHERE owner IS NULL'));
 
         $qb = new \midgard_query_builder(connection::get_fqcn('midgard_group'));
         $qb->add_constraint('owner', '=', 0);
         $results = $qb->execute();
-        $this->assertCount(2, $results);
+        $this->assertCount(1, $results);
         $this->assertSame(0, $results[0]->owner);
 
+        $this->assertStringNotContainsString('Converted', $this->run_command(['--normalize-db' => true]));
+    }
+
+    public function test_legacy_empty_datetimes_are_normalized()
+    {
+        $this->legacy_sql_mode = true;
+        $this->run_command();
+        $this->create_group('test1');
+        $this->create_group('test2');
+        $this->execute_sql(
+            "UPDATE grp SET metadata_locked = '0000-00-00 00:00:00', metadata_approved = '0000-00-00 00:00:00'",
+            // deleted objects have to be converted, too
+            "UPDATE grp SET metadata_deleted = 1 WHERE name = 'test2'"
+        );
+        $conn = connection::get_em()->getConnection();
+        if ($conn->getDatabasePlatform() instanceof AbstractMySQLPlatform) {
+            // Simulate legacy Midgard
+            $this->execute_sql("ALTER TABLE grp MODIFY metadata_locked DATETIME NOT NULL DEFAULT '0000-00-00 00:00:00'");
+        }
+
         $this->assertStringNotContainsString('Converted', $this->run_command());
+        $output = $this->run_command(['--normalize-db' => true]);
+        $this->assertStringContainsString('Converted 4 empty datetimes', $output);
+        $conn = connection::get_em()->getConnection();
+        $this->assertSame(2, (int) $conn->fetchOne("SELECT COUNT(*) FROM grp WHERE metadata_locked = '0001-01-01 00:00:00' AND metadata_approved = '0001-01-01 00:00:00'"));
+
+        $group = $this->make_object('midgard_group');
+        $group->get_by_id((int) $conn->fetchOne('SELECT MIN(id) FROM grp'));
+        $this->assertSame('0001-01-01 00:00:00', $group->metadata->locked->format('Y-m-d H:i:s'));
+
+        $this->assertStringNotContainsString('Converted', $this->run_command(['--normalize-db' => true]));
     }
 
     /**

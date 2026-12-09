@@ -92,18 +92,6 @@ class dbobjectTest extends testcase
         $this->assertSame($topic->up, $results[0]->up);
     }
 
-    public function test_get_default_date()
-    {
-        $topic = $this->make_object('midgard_topic');
-
-        // This simulates data loaded from old Midgard 1 databases
-        $ref = new \ReflectionClass($topic);
-        $published = $ref->getProperty('birthdate');
-        $published->setValue($topic, new \midgard_datetime('0000-00-00 00:00:00'));
-
-        $this->assertSame('0001-01-01 00:00:00', $topic->birthdate->format('Y-m-d H:i:s'));
-    }
-
     public function test_isset()
     {
         $topic = $this->make_object('midgard_topic');
