@@ -304,13 +304,19 @@ class schema extends Command
     private function normalize_datetimes(ClassMetadata $cm) : int
     {
         $count = 0;
+        $conn = connection::get_em()->getConnection();
+        $table = $conn->quoteIdentifier($cm->getTableName());
         foreach ($cm->getFieldNames() as $name) {
             if ($cm->getTypeOfField($name) !== Types::DATETIME_MUTABLE) {
                 continue;
             }
-            $count += (int) connection::get_em()
-                ->createQuery('UPDATE ' . $cm->name . ' c SET c.' . $name . ' = :empty WHERE c.' . $name . ' = :zero')
-                ->execute(['empty' => datetime::DEFAULT_DATE, 'zero' => '0000-00-00 00:00:00']);
+            // MySQL in strict mode rejects the zero date as a datetime value (even in WHERE),
+            // so we compare it as a string instead
+            $column = $conn->quoteIdentifier($cm->getColumnName($name));
+            $count += $conn->executeStatement(
+                'UPDATE ' . $table . ' SET ' . $column . ' = ? WHERE CAST(' . $column . ' AS CHAR) = ?',
+                [datetime::DEFAULT_DATE, '0000-00-00 00:00:00']
+            );
         }
         return $count;
     }
