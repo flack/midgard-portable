@@ -193,24 +193,7 @@ class manager
 
     private function add_type(type $type)
     {
-        $classname = $type->name;
-        // TODO: This should probably be in classgenerator
-        if ($classname === 'midgard_user') {
-            $type->extends = 'base_user';
-        }
-        if ($classname === 'midgard_person') {
-            $type->extends = 'base_person';
-        }
-        if ($classname === 'midgard_parameter') {
-            $type->extends = 'base_parameter';
-        }
-        if ($classname === 'midgard_repligard') {
-            $type->extends = 'base_repligard';
-        }
-        if ($classname === 'midgard_attachment') {
-            $type->extends = 'base_attachment';
-        }
-        $this->types[$this->get_fcqn($classname)] = $type;
+        $this->types[$this->get_fcqn($type->name)] = $type;
     }
 
     private function get_fcqn(string $classname) : string

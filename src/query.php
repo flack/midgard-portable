@@ -79,7 +79,6 @@ abstract class query
 
     public function add_constraint_with_property(string $name, string $operator, string $property)
     {
-        //TODO: INTREE & IN operator functionality ?
         if (!in_array($operator, self::COMPARISON_OPERATORS, true)) {
             throw new exception('Invalid operator');
         }

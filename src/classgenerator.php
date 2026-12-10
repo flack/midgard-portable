@@ -21,6 +21,17 @@ use midgard\portable\storage\type\datetime;
 
 class classgenerator
 {
+    /**
+     * Core types that have more/different features than mgdobject
+     */
+    private const BASE_CLASSES = [
+        'midgard_user' => 'base_user',
+        'midgard_person' => 'base_person',
+        'midgard_parameter' => 'base_parameter',
+        'midgard_repligard' => 'base_repligard',
+        'midgard_attachment' => 'base_attachment',
+    ];
+
     private string $output = '';
 
     private readonly string $filename;
@@ -54,17 +65,7 @@ class classgenerator
 
         $types = $this->manager->get_types();
         uasort($types, function (type $a, type $b) {
-            if (   !empty($a->extends)
-                && !empty($b->extends)) {
-                return strnatcmp($a->extends, $b->extends);
-            }
-            if (!empty($a->extends)) {
-                return -1;
-            }
-            if (!empty($b->extends)) {
-                return 1;
-            }
-            return 0;
+            return strnatcmp($this->get_base_class($a), $this->get_base_class($b));
         });
 
         $this->add_line('<?php');
@@ -87,9 +88,12 @@ class classgenerator
 
         $this->register_aliases($namespace);
 
-        //todo: midgard_blob special handling
-
         file_put_contents($this->filename, $this->output);
+    }
+
+    private function get_base_class(type $type) : string
+    {
+        return self::BASE_CLASSES[$type->name] ?? $type->extends;
     }
 
     private function register_aliases(string $namespace)
@@ -221,7 +225,7 @@ class classgenerator
                 if ($property->description) {
                     $line .= ' ' . trim($property->description);
                 }
-                $tag = ($name === 'guid' && $type->extends !== 'base_repligard') ? '@property-read' : '@property';
+                $tag = ($name === 'guid' && $this->get_base_class($type) !== 'base_repligard') ? '@property-read' : '@property';
                 $this->add_line(' * ' . $tag . ' ' . $line, true);
             }
         }
@@ -234,7 +238,7 @@ class classgenerator
     private function begin_class(type $type)
     {
         $this->write_annotations($type);
-        $this->add_line('class ' . $type->name . ' extends ' . $type->extends);
+        $this->add_line('class ' . $type->name . ' extends ' . $this->get_base_class($type));
         $mixins = $type->get_mixins();
         $interfaces = array_filter(array_map(function (string $name) {
             if (interface_exists('\\midgard\\portable\\storage\\interfaces\\' . $name)) {
