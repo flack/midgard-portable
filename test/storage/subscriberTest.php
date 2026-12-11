@@ -8,6 +8,7 @@
 namespace midgard\portable\test\connection;
 
 use midgard\portable\console\command\schema;
+use midgard\portable\driver;
 use midgard\portable\storage\connection;
 use midgard\portable\storage\subscriber;
 use PHPUnit\Framework\TestCase;
@@ -119,7 +120,7 @@ class subscriberTest extends TestCase
         $this->assertCount(1, $unique);
 
         if ($this->is_mysql()) {
-            $this->assertSame('MyISAM', $table->getOption('engine'));
+            $this->assertSame(connection::get_parameter('db_config')['defaultTableOptions']['engine'] ?? 'MyISAM', $table->getOption('engine'));
             $this->assert_definitions();
         }
     }
@@ -230,6 +231,44 @@ class subscriberTest extends TestCase
         $this->update();
         $this->assertSame('utf8mb4_bin', $this->get_column('password')['Collation']);
         $this->assertSame([], $this->get_pending_sql());
+    }
+
+    private function create_topic_table() : Table
+    {
+        $cm = connection::get_em()->getClassMetadata(connection::get_fqcn('midgard_topic'));
+        $sm = $this->conn->createSchemaManager();
+        if ($sm->tablesExist(['topic'])) {
+            $sm->dropTable('topic');
+        }
+        $this->assertTrue(midgard_storage::create_class_storage($cm->getName()));
+        $table = $sm->introspectTable('topic');
+        $sm->dropTable('topic');
+        return $table;
+    }
+
+    public function test_default_engine()
+    {
+        $this->require_mysql();
+        if (isset(connection::get_parameter('db_config')['defaultTableOptions']['engine'])) {
+            $this->markTestSkipped('Engine is configured');
+        }
+        $table = $this->create_topic_table();
+        $this->assertSame('MyISAM', $table->getOption('engine'));
+        $this->assertSame([], $table->getForeignKeys());
+    }
+
+    public function test_engine_from_config()
+    {
+        $this->require_mysql();
+        $db_config = connection::get_parameter('db_config');
+        $db_config['defaultTableOptions']['engine'] = 'InnoDB';
+        connection::initialize(new driver([TESTDIR . '__files/'], sys_get_temp_dir(), uniqid(__CLASS__)), $db_config, true);
+        $this->conn = connection::get_em()->getConnection();
+
+        $table = $this->create_topic_table();
+        $this->assertSame('InnoDB', $table->getOption('engine'));
+        // Midgard links can point to purged objects, so InnoDB must not get foreign keys
+        $this->assertSame([], $table->getForeignKeys());
     }
 
     public static function provider_limit_index_lengths() : array

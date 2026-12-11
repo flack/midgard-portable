@@ -201,9 +201,9 @@ class subscriber implements EventSubscriber
     public function postGenerateSchemaTable(GenerateSchemaTableEventArgs $args)
     {
         $table = $args->getClassTable();
-        $this->remove_foreign_keys($table);
-
         $platform = connection::get_em()->getConnection()->getDatabasePlatform();
+        $this->remove_foreign_keys($table, $platform);
+
         foreach ($table->getColumns() as $column) {
             if ($column->getComment()) {
                 $this->apply_nonportable_dbtype($column, $platform);
@@ -232,15 +232,18 @@ class subscriber implements EventSubscriber
     }
 
     /**
-     * This is mostly a workaround for the fact that SchemaTool wants to create FKs on
-     * each run since it doesn't detect that MyISAM tables don't support them
+     * Midgard links can't be foreign keys: purge doesn't cascade, so links to purged objects are
+     * normal. This also prevents SchemaTool from wanting to create FKs on each run on engines
+     * that don't support them (MyISAM, Aria)
+     *
+     * SQLite is left alone, since it doesn't enforce FKs by default, and removing them from
+     * existing tables would mean rebuilding them
      *
      * @see https://github.com/doctrine/orm/issues/4270
      */
-    private function remove_foreign_keys(Table $table)
+    private function remove_foreign_keys(Table $table, AbstractPlatform $platform)
     {
-        if (   !$table->hasOption('engine')
-            || $table->getOption('engine') !== 'MyISAM') {
+        if (!($platform instanceof AbstractMySQLPlatform)) {
             return;
         }
         foreach ($table->getForeignKeys() as $key) {

@@ -126,16 +126,8 @@ class driver implements driver_interface
 
         // TODO: extends
 
-        $table = [
-            'name' => '`' . $type->table . '`',
-            'options' => [
-                //Doctrine's default on MySQL is InnoDB, and the foreign keys don't play well with Midgard logic
-                //TODO: Maybe at some point we could try to figure out how to explicitly disable foreign key constraint creation instead
-                'engine' => 'MyISAM'
-            ]
-        ];
-
-        $metadata->setPrimaryTable($table);
+        // The engine is set by the MySQL schema manager (MyISAM unless configured otherwise)
+        $metadata->setPrimaryTable(['name' => '`' . $type->table . '`']);
 
         $properties = $type->get_properties();
         $metadata->midgard['parent'] = $type->parent;

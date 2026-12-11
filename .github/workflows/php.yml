@@ -28,6 +28,9 @@ jobs:
       matrix:
         php: ['8.2', '8.3', '8.4', '8.5', '8.6']
         db: ['mysql', 'sqlite']
+        include:
+          - php: '8.5'
+            db: 'mysql-innodb'
       fail-fast: false
 
     steps:
@@ -42,7 +45,7 @@ jobs:
         extensions: "${{ env.extensions }}"
 
     - name: Start MySQL service
-      if: "${{ matrix.db == 'mysql' }}"
+      if: "${{ startsWith(matrix.db, 'mysql') }}"
       run: |
         mysql --host=localhost --port=${{ job.services.mysql.ports[3306] }} --protocol=TCP -u root -e 'create database IF NOT EXISTS mp_test;'
 

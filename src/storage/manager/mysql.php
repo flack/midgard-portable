@@ -42,29 +42,30 @@ class mysql extends MySQLSchemaManager
     }
 
     /**
-     * Unless configured explicitly, new tables use the database's charset and collation,
-     * instead of DBAL's default (which is derived from the connection charset)
+     * Unless configured explicitly (in the connection's defaultTableOptions), new tables use MyISAM
+     * and the database's charset and collation, instead of DBAL's defaults (InnoDB, and a charset
+     * derived from the connection charset)
      *
      * {@inheritDoc}
      */
     public function createSchemaConfig()
     {
         $schema_config = parent::createSchemaConfig();
-        $db_config = connection::get_parameter('db_config');
-        if (isset($db_config['charset']) || isset($db_config['defaultTableOptions']['charset'])) {
-            return $schema_config;
-        }
+        $options = $schema_config->getDefaultTableOptions();
+        $options['engine'] ??= 'MyISAM';
 
-        $defaults = $this->_conn->fetchAssociative(
-            'SELECT DEFAULT_CHARACTER_SET_NAME AS charset, DEFAULT_COLLATION_NAME AS collation
-             FROM information_schema.SCHEMATA WHERE SCHEMA_NAME = DATABASE()'
-        );
-        if ($defaults) {
-            $options = $schema_config->getDefaultTableOptions();
-            $options['charset'] = $defaults['charset'];
-            $options['collation'] ??= $defaults['collation'];
-            $schema_config->setDefaultTableOptions($options);
+        $db_config = connection::get_parameter('db_config');
+        if (!isset($db_config['charset']) && !isset($db_config['defaultTableOptions']['charset'])) {
+            $defaults = $this->_conn->fetchAssociative(
+                'SELECT DEFAULT_CHARACTER_SET_NAME AS charset, DEFAULT_COLLATION_NAME AS collation
+                 FROM information_schema.SCHEMATA WHERE SCHEMA_NAME = DATABASE()'
+            );
+            if ($defaults) {
+                $options['charset'] = $defaults['charset'];
+                $options['collation'] ??= $defaults['collation'];
+            }
         }
+        $schema_config->setDefaultTableOptions($options);
         return $schema_config;
     }
 
