@@ -55,7 +55,7 @@ class configTest extends testcase
         $config->database = 'test';
         $filename = uniqid(__FUNCTION__);
         $path = getenv('HOME') . '/.midgard2/conf.d/' . $filename;
-        $this->assertTrue($config->save_file($filename));
+        $this->assertTrue($config->save_file($filename, true));
         $this->assertFileExists($path);
 
         $this->assertTrue($config->read_file_at_path($path));

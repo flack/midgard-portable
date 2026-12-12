@@ -73,12 +73,12 @@ class config
         return '/etc/midgard2/conf.d';
     }
 
-    public function read_file(string $name, bool $user = true) : bool // <== TODO: check
+    public function read_file(string $name, bool $user = false) : bool
     {
         return $this->read_file_at_path($this->get_prefix($user) . '/' . $name);
     }
 
-    public function save_file(string $name, bool $user = true) : bool // <== TODO: check
+    public function save_file(string $name, bool $user = false) : bool
     {
         $prefix = $this->get_prefix($user);
         if (!file_exists($prefix)) {
