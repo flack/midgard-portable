@@ -7,8 +7,6 @@
 namespace midgard\portable\api;
 
 use midgard\portable\storage\connection;
-use Doctrine\Persistence\ObjectManager;
-use Doctrine\Persistence\Mapping\ClassMetadata;
 use midgard_datetime;
 use midgard\portable\storage\type\datetime;
 
@@ -20,18 +18,6 @@ abstract class dbobject
      * @var \midgard\portable\mapping\classmetadata
      */
     protected $cm;
-
-    /**
-     * {@inheritDoc}
-     */
-    public function injectObjectManager(ObjectManager $objectmanager, ClassMetadata $classmetadata)
-    {
-        if ($objectmanager !== connection::get_em()) {
-            throw new \RuntimeException("Trying to use midgard_dbobject with different ObjectManager instances");
-        }
-
-        $this->cm = $classmetadata;
-    }
 
     /**
      * Filter out internal stuff for var_dump

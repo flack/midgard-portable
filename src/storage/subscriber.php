@@ -63,15 +63,6 @@ class subscriber implements EventSubscriber
         }
     }
 
-    public function postLoad(LifecycleEventArgs $args)
-    {
-        $entity = $args->getObject();
-        if ($entity instanceof dbobject) {
-            $om = $args->getObjectManager();
-            $entity->injectObjectManager($om, $om->getClassMetadata(get_class($entity)));
-        }
-    }
-
     private function on_create(dbobject $entity, EntityManagerInterface $em)
     {
         $cm = $em->getClassMetadata(get_class($entity));
@@ -281,7 +272,6 @@ class subscriber implements EventSubscriber
     public function getSubscribedEvents()
     {
         return [
-            Events::postLoad,
             Events::onFlush,
             Events::postUpdate,
             Events::postRemove,
