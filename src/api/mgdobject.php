@@ -25,8 +25,6 @@ abstract class mgdobject extends dbobject
 {
     protected $metadata; // compat with mgd behavior: If the schema has no metadata, the property is present anyway
 
-    public $action = ''; // <== does this need to do anything?
-
     /**
      * @param mixed $id ID or GUID
      */

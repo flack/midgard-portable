@@ -297,7 +297,6 @@ class midgard_replicator
         $classname = $cm->getName();
         $object = new $classname;
         $object->set_guid($node['guid']);
-        $object->action = $node['action'];
         foreach ($node as $child) {
             $field = $child->getName();
             if ($field == 'metadata') {
@@ -315,6 +314,12 @@ class midgard_replicator
                         $object->$field = (string) $mchild;
                     }
                 }
+                continue;
+            }
+            if (   !$cm->hasField($field)
+                && !$cm->hasAssociation($field)
+                && !isset($cm->midgard['field_aliases'][$field])) {
+                // ignore <action> and whatever else we don't know about
                 continue;
             }
             $value = (string) $child;

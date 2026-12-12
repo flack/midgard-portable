@@ -114,27 +114,24 @@ class midgard_replicatorTest extends testcase
         $this->assertEquals($object->guid, $ret[0]->guid);
         $this->assertEquals($object->id, $ret[0]->id);
         $this->assertEquals($object->metadata->created->format('Y-m-d H:i:s'), $ret[0]->metadata->created->format('Y-m-d H:i:s'));
-        $this->assertEquals('created', $ret[0]->action);
+        $this->assertFalse(property_exists($ret[0], 'action'));
 
         $this->assert_api('update', $object);
         $ret = midgard_replicator::unserialize(midgard_replicator::serialize($object));
         $this->assertEquals($object->guid, $ret[0]->guid);
         $this->assertEquals($object->id, $ret[0]->id);
         $this->assertEquals($object->metadata->revised->format('Y-m-d H:i:s'), $ret[0]->metadata->revised->format('Y-m-d H:i:s'));
-        $this->assertEquals('updated', $ret[0]->action);
 
         $this->assert_api('delete', $object);
         $ret = midgard_replicator::unserialize(midgard_replicator::serialize($object));
         $this->assertEquals($object->guid, $ret[0]->guid);
         $this->assertEquals($object->id, $ret[0]->id);
         $this->assertEquals($object->metadata->deleted, $ret[0]->metadata->deleted);
-        $this->assertEquals('deleted', $ret[0]->action);
 
         $this->assert_api('purge', $object);
         $ret = midgard_replicator::unserialize(midgard_replicator::serialize($object));
         $this->assertEquals($object->guid, $ret[0]->guid);
         $this->assertEquals($object->id, $ret[0]->id);
-        $this->assertEquals('purged', $ret[0]->action);
     }
 
     public function test_unserialize_child()
