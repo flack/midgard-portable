@@ -48,6 +48,24 @@ class configTest extends testcase
         $this->assertEquals(3306, $config->port);
     }
 
+    public function test_read_data()
+    {
+        $config = new config;
+        $this->assertTrue($config->read_data(file_get_contents(TESTDIR . '__files/config/example')));
+
+        $this->assertEquals('MySQL', $config->dbtype);
+        $this->assertEquals('/tmp/blobs', $config->blobdir);
+        $this->assertEquals('/tmp/dbdir', $config->dbdir);
+        $this->assertEquals(3306, $config->port);
+    }
+
+    public function test_read_data_invalid()
+    {
+        $config = new config;
+        $this->assertFalse($config->read_data("[MidgardDatabase\nName = test"));
+        $this->assertEquals('midgard', $config->database);
+    }
+
     public function test_save_file()
     {
         $config = new config;

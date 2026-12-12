@@ -32,16 +32,16 @@ class config
         if (!is_readable($path)) {
             return false;
         }
-        $parsed = parse_ini_file($path);
-
-        $this->apply_config($parsed);
-
-        return true;
+        $data = file_get_contents($path);
+        return $data !== false && $this->read_data($data);
     }
 
-    // TODO: find out if this could be moved to read_data()
-    private function apply_config(array $config)
+    public function read_data(string $data) : bool
     {
+        $config = @parse_ini_string($data);
+        if ($config === false) {
+            return false;
+        }
         $mapping = [
             'type' => 'dbtype',
             'name' => 'database',
@@ -63,6 +63,8 @@ class config
                 $this->$key = $value;
             }
         }
+
+        return true;
     }
 
     private function get_prefix(bool $user) : string
