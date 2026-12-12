@@ -42,7 +42,8 @@ class midgard_storage
             $admin->authtype = 'Legacy';
             $admin->authtypeid = 2;
             $admin->login = 'admin';
-            $admin->password = password_hash('password', PASSWORD_DEFAULT);
+            // Precomputed bcrypt hash of 'password'
+            $admin->password = '$2y$04$dSeTIVMLXq42na4LPcc93ejw5oPIPgfJ19CB3GykeHulWm5xDwL/y';
             $admin->active = true;
             $admin->usertype = 2;
             $admin->set_person($person);
