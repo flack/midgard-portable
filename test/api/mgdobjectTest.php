@@ -10,7 +10,6 @@ use midgard\portable\storage\connection;
 use midgard_connection;
 use midgard\portable\api\error\exception;
 use midgard\portable\api\mgdobject;
-use midgard\portable\storage\interfaces\metadata;
 use PHPUnit\Framework\Attributes\DataProvider;
 
 class mgdobjectTest extends testcase

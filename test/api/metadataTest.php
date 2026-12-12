@@ -80,16 +80,22 @@ class metadataTest extends testcase
         $topic->name = __FUNCTION__;
         $topic->create();
 
+        // Backdate the timestamps, so that update() is guaranteed to set a later revised time
+        $past = '2000-01-01 00:00:00';
+        self::$em->getConnection()->executeStatement(
+            'UPDATE topic SET metadata_created = ?, metadata_revised = ? WHERE id = ?',
+            [$past, $past, $topic->id]
+        );
+        $topic = $this->make_object('midgard_topic', $topic->id);
+        $this->assertEquals($past, $topic->metadata->revised->format('Y-m-d H:i:s'));
+
         $person = self::create_user();
 
-        $topic->name = __FUNCTION__ . '2'; // <== TODO: Without changing anything, doctrine won't update. Problem?
-        $created = (int) $topic->metadata->created->format('U');
-        while ($created == time()) {
-            usleep(100);
-        }
+        $topic->name = __FUNCTION__ . '2';
         $topic->update();
 
-        $this->assertGreaterThan($created, (int) $topic->metadata->revised->format('U'));
+        $this->assertGreaterThan(strtotime($past . ' UTC'), (int) $topic->metadata->revised->format('U'));
+        $this->assertEquals($past, $topic->metadata->created->format('Y-m-d H:i:s'));
         $this->assertEquals(1, $topic->metadata->revision);
 
         self::$em->clear();
