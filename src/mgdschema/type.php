@@ -64,6 +64,9 @@ class type
         if ($property instanceof mixin) {
             $this->mixins[$name] = $property;
         } else {
+            if ($this->has_property($name)) {
+                throw new \LogicException('Property "' . $name . '" is defined more than once in ' . $this->name);
+            }
             if ($property->parentfield) {
                 $this->parentfield = $property->name;
                 if (   empty($this->parent)
@@ -74,7 +77,7 @@ class type
             if (!isset($this->dbfields[$property->field])) {
                 $this->properties[$name] = $property;
                 $this->dbfields[$property->field] = $property->name;
-            } elseif (!isset($this->properties[$property->name])) {
+            } else {
                 $this->field_aliases[$property->name] = $this->dbfields[$property->field];
             }
         }
@@ -82,7 +85,7 @@ class type
 
     public function has_property(string $name) : bool
     {
-        return isset($this->properties[$name]);
+        return isset($this->properties[$name]) || isset($this->field_aliases[$name]);
     }
 
     /**
@@ -104,6 +107,6 @@ class type
     public function get_property(string $name) : node
     {
         //@todo Error reporting
-        return $this->properties[$name];
+        return $this->properties[$this->field_aliases[$name] ?? $name];
     }
 }

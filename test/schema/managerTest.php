@@ -43,6 +43,88 @@ class managerTest extends TestCase
         file_put_contents(self::DIR . 'schema.xml', $xml . '</Schema>');
     }
 
+    #[DataProvider('provider_reserved_property')]
+    public function test_reserved_property(string $name, string $metadata)
+    {
+        if (!is_dir(self::DIR)) {
+            mkdir(self::DIR, 0777, true);
+        }
+        file_put_contents(self::DIR . 'schema.xml', '<?xml version="1.0" encoding="UTF-8"?><Schema xmlns="http://www.midgard-project.org/repligard/1.4">'
+            . '<type name="project" table="project_table" metadata="' . $metadata . '">'
+            . '<property name="id" type="unsigned integer" primaryfield="id"/>'
+            . '<property name="' . $name . '" type="string"/>'
+            . '</type></Schema>');
+        $manager = new manager([self::DIR], 'test');
+
+        $this->expectException(\LogicException::class);
+        $this->expectExceptionMessage('Property name "' . $name . '" is reserved in project');
+        $manager->get_types();
+    }
+
+    public static function provider_reserved_property()
+    {
+        return [
+            'guid' => ['guid', 'true'],
+            'metadata' => ['metadata', 'true'],
+            'metadata false' => ['metadata', 'false'],
+        ];
+    }
+
+    #[DataProvider('provider_duplicate_property')]
+    public function test_duplicate_property(string $properties, string $name)
+    {
+        if (!is_dir(self::DIR)) {
+            mkdir(self::DIR, 0777, true);
+        }
+        file_put_contents(self::DIR . 'schema.xml', '<?xml version="1.0" encoding="UTF-8"?><Schema xmlns="http://www.midgard-project.org/repligard/1.4">'
+            . '<type name="project" table="project_table">'
+            . '<property name="id" type="unsigned integer" primaryfield="id"/>'
+            . $properties
+            . '</type></Schema>');
+        $manager = new manager([self::DIR], 'test');
+
+        $this->expectException(\LogicException::class);
+        $this->expectExceptionMessage('Property "' . $name . '" is defined more than once in project');
+        $manager->get_types();
+    }
+
+    public static function provider_duplicate_property()
+    {
+        return [
+            'same column' => ['<property name="title" type="string"/><property name="title" type="string"/>', 'title'],
+            'different column' => ['<property name="title" type="string"/><property name="title" type="text" field="title2"/>', 'title'],
+            'first one is a field alias' => ['<property name="name" type="string"/><property name="title" type="string" field="name"/><property name="title" type="text" field="title2"/>', 'title'],
+            'field alias named like metadata property' => ['<property name="name" type="string"/><property name="metadata_revision" type="string" field="name"/>', 'metadata_revision'],
+        ];
+    }
+
+    /**
+     * A merged type's property that has the name of a field alias in the root type must not be added next to the alias
+     */
+    public function test_merged_property_named_like_alias()
+    {
+        if (!is_dir(self::DIR)) {
+            mkdir(self::DIR, 0777, true);
+        }
+        file_put_contents(self::DIR . 'schema.xml', '<?xml version="1.0" encoding="UTF-8"?><Schema xmlns="http://www.midgard-project.org/repligard/1.4">'
+            . '<type name="project" table="project_table">'
+            . '<property name="id" type="unsigned integer" primaryfield="id"/>'
+            . '<property name="name" type="string"/>'
+            . '<property name="title" type="string" field="name"/>'
+            . '</type>'
+            . '<type name="project_alias" table="project_table">'
+            . '<property name="id" type="unsigned integer" primaryfield="id"/>'
+            . '<property name="title" type="string"/>'
+            . '</type></Schema>');
+        $manager = new manager([self::DIR], 'test');
+        $root = $manager->get_types()['test\\project'];
+
+        $this->assertSame(['project_alias' => 'project'], $manager->get_inherited_mapping());
+        $this->assertArrayNotHasKey('title', $root->get_properties());
+        $this->assertSame(['title' => 'name'], $root->field_aliases);
+        $this->assertSame('name', $root->get_property('title')->field);
+    }
+
     /**
      * @param array $types Format: name => ['table' => table, 'parent' => parent (optional)]
      * @param array $children Format: parent => [child, ...]

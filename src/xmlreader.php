@@ -39,15 +39,21 @@ class xmlreader
     {
         $type = new type($node->attributes());
         $node->registerXPathNamespace('r', "http://www.midgard-project.org/repligard/1.4");
-        $properties = $node->xpath('r:property');
-        foreach ($properties as $property) {
+        foreach ($node->xpath('r:property') as $property) {
+            $name = (string) $property['name'];
+            if (   in_array($name, ['guid', 'metadata'], true)
+                && $type->name !== 'midgard_repligard') {
+                throw new \LogicException('Property name "' . $name . '" is reserved in ' . $type->name);
+            }
             $this->add_property($type, $property);
         }
-        $guid = new property($type, 'guid', 'guid');
-        $guid->unique = true;
-        $type->add_property($guid);
-        if ($type->has_metadata) {
-            $this->add_mixin('metadata', $type);
+        if ($type->name !== 'midgard_repligard') {
+            $guid = new property($type, 'guid', 'guid');
+            $guid->unique = true;
+            $type->add_property($guid);
+            if ($type->has_metadata) {
+                $this->add_mixin('metadata', $type);
+            }
         }
         return $type;
     }
