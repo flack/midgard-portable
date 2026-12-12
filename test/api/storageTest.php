@@ -76,7 +76,7 @@ class midgard_storageTest extends testcase
     {
         self::prepare_connection();
 
-        midgard_storage::create_base_storage();
+        $this->assertTrue(midgard_storage::create_class_storage('midgard_user'));
         $this->assertTrue(midgard_storage::create_class_storage('midgard_topic'));
 
         $cm = self::$em->getMetadataFactory()->getMetadataFor(connection::get_fqcn('midgard_topic'));
