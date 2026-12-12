@@ -148,20 +148,8 @@ class midgard_collector extends midgard_query_builder
         return $this->_results[$key][$property] ?? false;
     }
 
-    /**
-     * check whether we got any results to work on
-     */
-    private function _has_results() : bool
-    {
-        // execute was not called or we got an empty resultset
-        return !empty($this->_results);
-    }
-
     public function list_keys() : array
     {
-        if (!$this->_has_results()) {
-            return [];
-        }
-        return array_fill_keys(array_keys($this->_results), '');
+        return array_fill_keys(array_keys($this->_results ?? []), '');
     }
 }
