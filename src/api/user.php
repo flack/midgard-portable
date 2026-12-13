@@ -24,7 +24,7 @@ use midgard\portable\api\error\exception;
  */
 class user extends dbobject
 {
-    private $person_object;
+    private ?person $person_object = null;
 
     protected $id;
 
@@ -104,7 +104,7 @@ class user extends dbobject
         $this->person = $person->guid;
     }
 
-    public function &get_person() : person
+    public function get_person() : ?person
     {
         if (   $this->person_object === null
             && $this->person !== null) {

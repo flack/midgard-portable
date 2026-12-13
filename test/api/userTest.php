@@ -241,4 +241,19 @@ class userTest extends testcase
 
         $this->assertEquals($person->guid, $loaded->get_person()->guid);
     }
+
+    public function test_get_person_without_person()
+    {
+        $classname = connection::get_fqcn('midgard_user');
+
+        $user = $this->make_object('midgard_user');
+        $user->authtype = 'Legacy';
+        $user->login = __FUNCTION__;
+        $this->assertTrue($user->create());
+        $this->assertNull($user->get_person());
+
+        self::$em->clear();
+        $loaded = self::$em->find($classname, $user->id);
+        $this->assertNull($loaded->get_person());
+    }
 }
