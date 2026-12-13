@@ -14,6 +14,8 @@ use SimpleXMLElement;
 
 class xmlreader
 {
+    private const NS = "http://www.midgard-project.org/repligard/1.4";
+
     private array $mixins = [];
 
     /**
@@ -23,7 +25,7 @@ class xmlreader
     {
         $types = [];
         $parser = simplexml_load_file($filename);
-        $parser->registerXPathNamespace('r', "http://www.midgard-project.org/repligard/1.4");
+        $parser->registerXPathNamespace('r', self::NS);
         $nodes = $parser->xpath('/r:Schema/r:type');
         foreach ($nodes as $node) {
             $type = $this->parse_type($node);
@@ -38,7 +40,7 @@ class xmlreader
     private function parse_type(SimpleXMLElement $node) : type
     {
         $type = new type($node->attributes());
-        $node->registerXPathNamespace('r', "http://www.midgard-project.org/repligard/1.4");
+        $node->registerXPathNamespace('r', self::NS);
         foreach ($node->xpath('r:property') as $property) {
             $name = (string) $property['name'];
             if (   in_array($name, ['guid', 'metadata'], true)
@@ -63,11 +65,11 @@ class xmlreader
         if ($prefix !== '') {
             $prefix .= '_';
         }
-        $attributes = $node->attributes();
+
         $property_name = null;
         $property_type = null;
         $property_attributes = [];
-        foreach ($attributes as $name => $value) {
+        foreach ($node->attributes() as $name => $value) {
             $value = (string) $value;
             switch ($name) {
                 case 'primaryfield':
@@ -88,7 +90,7 @@ class xmlreader
                     break;
             }
         }
-        $node->registerXPathNamespace('r', "http://www.midgard-project.org/repligard/1.4");
+        $node->registerXPathNamespace('r', self::NS);
         $description = $node->xpath('r:description');
         if ($description) {
             $property_attributes['description'] = (string) $description[0];
@@ -104,7 +106,7 @@ class xmlreader
     {
         if (empty($this->mixins[$name])) {
             $schema = simplexml_load_file(dirname(__DIR__) . '/xml/' . $name . '.xml');
-            $schema->registerXPathNamespace('r', 'http://www.midgard-project.org/repligard/1.4');
+            $schema->registerXPathNamespace('r', self::NS);
             $nodes = $schema->xpath('/r:Schema/r:mixin');
             $this->mixins[$name] = new mixin($nodes[0]->attributes());
             foreach ($schema->xpath('/r:Schema/r:mixin/r:property') as $property) {

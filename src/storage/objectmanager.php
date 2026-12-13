@@ -234,8 +234,8 @@ class objectmanager
 
     public function new_instance(string $classname) : dbobject
     {
-        //workaround for possible oid collisions in UnitOfWork
-        //see https://github.com/doctrine/orm/issues/3037
+        // workaround for possible oid collisions in UnitOfWork
+        // see https://github.com/doctrine/orm/issues/3037
         $counter = 0;
         $candidates = [];
         do {
@@ -243,10 +243,9 @@ class objectmanager
             if ($counter++ > 100) {
                 throw new exception('Failed to create fresh ' . $classname . ' instance (all tried oids are already known to UoW)');
             }
-            //we keep the entity in memory to make sure we get a different oid during the next iteration
+            // we keep the entity in memory to make sure we get a different oid during the next iteration
             $candidates[] = $entity;
         } while ($this->em->getUnitOfWork()->getEntityState($entity) !== UnitOfWork::STATE_NEW);
-        // TODO: Calling $em->getUnitOfWork()->isInIdentityMap($entity) returns false in the same situation. Why?
         return $entity;
     }
 
