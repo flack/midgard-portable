@@ -1627,18 +1627,20 @@ class mgdobjectTest extends testcase
 
         $this->assertFalse($topic->unlock());
         $this->assertTrue($topic->lock());
-        $locker = $topic->metadata_locker;
-        $locked = $topic->metadata_locked;
         $this->assertTrue($topic->is_locked());
+
+        $unlocker = self::create_user();
+        $this->assertNotEquals($unlocker->guid, $topic->metadata_locker);
         $this->assertTrue($topic->unlock());
         $this->assertFalse($topic->is_locked());
+        $this->assertEquals($unlocker->guid, $topic->metadata_locker);
         $this->assertFalse($topic->unlock());
 
         $loaded = $this->make_object('midgard_topic', $topic->id);
         $this->assertFalse($loaded->is_locked());
-        $this->assertEquals($locker, $loaded->metadata->locker);
+        $this->assertEquals($unlocker->guid, $loaded->metadata->locker);
         // the DB stores seconds only
-        $this->assertEquals($locked->format('c'), $loaded->metadata->locked->format('c'));
+        $this->assertEquals($topic->metadata_locked->format('c'), $loaded->metadata->locked->format('c'));
         $this->assertEquals(0, $topic->metadata->revision);
     }
 

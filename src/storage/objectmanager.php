@@ -193,7 +193,9 @@ class objectmanager
     public function unlock(dbobject $entity)
     {
         $this->update_metadata($entity, [
-            'metadata_islocked' => false
+            'metadata_islocked' => false,
+            'metadata_locker' => connection::get_user()->person,
+            'metadata_locked' => new midgard_datetime
         ]);
     }
 
