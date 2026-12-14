@@ -98,7 +98,7 @@ class property implements node
         switch ($name) {
             case 'unique':
             case 'index':
-                $value = ($value === 'yes');
+                $value = filter_var($value, FILTER_VALIDATE_BOOLEAN);
                 break;
             case 'default':
                 $value = $this->cast_default($value);

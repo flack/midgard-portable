@@ -52,6 +52,28 @@ class propertyTest extends TestCase
         $this->assertTrue($property->index);
     }
 
+    public static function provider_flag() : array
+    {
+        return [
+            'index yes' => ['index', 'yes', true],
+            'index true' => ['index', 'true', true],
+            'index no' => ['index', 'no', false],
+            'index false' => ['index', 'false', false],
+            'unique yes' => ['unique', 'yes', true],
+            'unique true' => ['unique', 'true', true],
+            'unique false' => ['unique', 'false', false],
+        ];
+    }
+
+    #[DataProvider('provider_flag')]
+    public function test_flag(string $attribute, string $value, bool $expected)
+    {
+        $type = new type(new SimpleXMLElement('<test />'));
+        $property = new property($type, 'test', 'string');
+        $property->set($attribute, $value);
+        $this->assertSame($expected, $property->$attribute);
+    }
+
     public function test_default_unset()
     {
         $type = new type(new SimpleXMLElement('<test />'));
