@@ -45,7 +45,7 @@
         <property name="id" type="unsigned integer" primaryfield="id">
             <description>Local non-replication-safe database identifier</description>
         </property>
-        <property name="name"     type="string" index="yes">
+        <property name="name"     type="string">
             <description>Filename of the attachment</description>
         </property>
         <property name="title"    type="string">
@@ -54,7 +54,7 @@
         <property name="location" type="string" index="yes">
             <description>Location of the attachment in the blob directory structure</description>
         </property>
-        <property name="mimetype" type="string" index="yes">
+        <property name="mimetype" type="string">
             <description>MIME type of the attachment</description>
         </property>
         <property name="parentguid" type="guid" field="parent_guid" parentfield="parent_guid">
