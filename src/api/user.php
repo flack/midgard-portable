@@ -32,8 +32,6 @@ class user extends dbobject
 
     protected $person;
 
-    protected string $guid = '';
-
     protected $login = '';
 
     protected $password = '';
