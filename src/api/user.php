@@ -61,8 +61,7 @@ class user extends dbobject
 
     private function load_by_properties(array $properties)
     {
-        if (   !array_key_exists('authtype', $properties)
-            || !array_key_exists('login', $properties)) {
+        if (count(array_intersect_key($properties, ['login' => true, 'authtype' => true, 'guid' => true])) < 2) {
             throw exception::invalid_property_value();
         }
         $entity = connection::get_em()->getRepository(connection::get_fqcn('midgard_user'))->findOneBy($properties);

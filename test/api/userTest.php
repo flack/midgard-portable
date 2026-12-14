@@ -210,6 +210,37 @@ class userTest extends testcase
         $this->make_object('midgard_user', $tokens);
     }
 
+    public function test_load_by_guid()
+    {
+        $user = $this->make_object('midgard_user');
+        $user->login = uniqid();
+        $user->authtype = 'Legacy';
+        $user->create();
+        self::$em->clear();
+
+        $loaded = $this->make_object('midgard_user', ['guid' => $user->guid, 'login' => $user->login]);
+        $this->assertEquals($user->id, $loaded->id);
+
+        $loaded = $this->make_object('midgard_user', ['guid' => $user->guid, 'authtype' => $user->authtype]);
+        $this->assertEquals($user->id, $loaded->id);
+    }
+
+    public function test_load_with_guid_only()
+    {
+        $user = $this->make_object('midgard_user');
+        $user->login = uniqid();
+        $user->authtype = 'Legacy';
+        $user->create();
+        self::$em->clear();
+
+        try {
+            $this->make_object('midgard_user', ['guid' => $user->guid]);
+            $this->fail('Expected exception');
+        } catch (exception $e) {
+            $this->assertSame(MGD_ERR_INVALID_PROPERTY_VALUE, $e->getCode());
+        }
+    }
+
     public function test_logout()
     {
         $user = $this->make_object('midgard_user');
