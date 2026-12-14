@@ -1,18 +1,11 @@
 #!/usr/bin/env php
 <?php
 
-//Some fiddling to get autoloader...
-$path = dirname(__DIR__, 3) . '/autoload.php'; // installed as dependency
-if (!file_exists($path)) {
-    $path = dirname(__DIR__) . '/vendor/autoload.php'; // installed as root package
-}
-if (!file_exists($path)) {
-    throw new \Exception('Composer autoloader could not be found');
-}
-require_once $path;
+// use Composer's bin proxy when installed as dependency, otherwise assume root package
+require $GLOBALS['_composer_autoload_path'] ?? dirname(__DIR__) . '/vendor/autoload.php';
 
 if (!defined('OPENPSA_PROJECT_BASEDIR')) {
-    define('OPENPSA_PROJECT_BASEDIR', dirname($path, 2) . '/');
+    define('OPENPSA_PROJECT_BASEDIR', realpath(Composer\InstalledVersions::getRootPackage()['install_path']) . '/');
 }
 
 (new midgard\portable\console\application)->run();
