@@ -1373,6 +1373,22 @@ class mgdobjectTest extends testcase
         $this->assertCount(0, $results, "Found a purged parameter");
     }
 
+    public function test_purge_parameters_deleted()
+    {
+        $topic = $this->get_topic_with_parameter();
+        $topic->set_parameter("midcom.test", "test3", "another value");
+
+        $this->assertSame(2, $topic->delete_parameters());
+        $this->assertCount(0, $topic->find_parameters());
+
+        $this->assertSame(2, $topic->purge_parameters());
+
+        $qb = new \midgard_query_builder(connection::get_fqcn('midgard_parameter'));
+        $qb->add_constraint('parentguid', '=', $topic->guid);
+        $qb->include_deleted();
+        $this->assertCount(0, $qb->execute());
+    }
+
     public function test_new_collector()
     {
         $classname = connection::get_fqcn('midgard_topic');

@@ -87,6 +87,30 @@ class attachmentTest extends testcase
         $this->assertCount(2, $topic->find_attachments());
     }
 
+    public function test_purge_attachments_deleted()
+    {
+        $topic = $this->make_object('midgard_topic');
+        $topic->create();
+        $topic->create_attachment('one');
+        $topic->create_attachment('two');
+        $topic->create_attachment('three');
+
+        $this->assertSame(1, $topic->delete_attachments(['name' => 'one']));
+        $this->assertCount(2, $topic->find_attachments());
+
+        $this->assertSame(0, $topic->purge_attachments(['name' => 'bogus']));
+        $this->assertSame(2, $topic->purge_attachments(['name' => 'one']) + $topic->purge_attachments(['name' => 'two']));
+        $this->assertCount(1, $topic->find_attachments());
+
+        $topic->delete_attachments();
+        $this->assertSame(1, $topic->purge_attachments());
+
+        $qb = new \midgard_query_builder(connection::get_fqcn('midgard_attachment'));
+        $qb->add_constraint('parentguid', '=', $topic->guid);
+        $qb->include_deleted();
+        $this->assertCount(0, $qb->execute());
+    }
+
     public function test_create_attachment()
     {
         $topic = $this->make_object('midgard_topic');

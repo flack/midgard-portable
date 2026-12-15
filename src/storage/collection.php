@@ -58,6 +58,7 @@ class collection extends query
 
     public function purge(array $constraints) : int
     {
+        $this->include_deleted();
         $this->apply_constraints($constraints);
         $purged_count = 0;
         foreach ($this->execute() as $item) {
