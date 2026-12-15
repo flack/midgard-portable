@@ -111,6 +111,37 @@ class attachmentTest extends testcase
         $this->assertCount(0, $qb->execute());
     }
 
+    public function test_purge_attachments_repligard()
+    {
+        $topic = $this->make_object('midgard_topic');
+        $topic->create();
+        $one = $topic->create_attachment('one');
+        $two = $topic->create_attachment('two');
+        $two->delete();
+
+        // load the repligard entries, so that they are managed by the entity manager
+        $classname = connection::get_fqcn('midgard_repligard');
+        foreach ([$one->guid, $two->guid] as $guid) {
+            $this->assertNotNull(self::$em->find($classname, $guid));
+        }
+
+        $this->assertSame(2, $topic->purge_attachments());
+        $this->assertSame(MGD_ERR_OK, midgard_connection::get_instance()->get_error());
+
+        foreach ([$one->guid, $two->guid] as $guid) {
+            $qb = new \midgard_query_builder($classname);
+            $qb->add_constraint('guid', '=', $guid);
+            $results = $qb->execute();
+            $this->assertCount(1, $results);
+            $this->assertEquals(MGD_OBJECT_ACTION_PURGE, $results[0]->object_action, $guid);
+
+            $raw = self::$em->getConnection()->fetchOne(
+                'SELECT object_action FROM repligard WHERE guid = ?', [$guid]
+            );
+            $this->assertEquals(MGD_OBJECT_ACTION_PURGE, $raw, $guid);
+        }
+    }
+
     public function test_create_attachment()
     {
         $topic = $this->make_object('midgard_topic');

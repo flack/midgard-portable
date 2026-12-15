@@ -21,6 +21,7 @@ use Doctrine\DBAL\Schema\Table;
 use Doctrine\ORM\Tools\ToolEvents;
 use Doctrine\ORM\Tools\Event\GenerateSchemaTableEventArgs;
 use Doctrine\DBAL\Types\Types;
+use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\Persistence\Event\LifecycleEventArgs;
 use Doctrine\DBAL\Platforms\AbstractMySQLPlatform;
 use Doctrine\DBAL\Platforms\AbstractPlatform;
@@ -148,6 +149,17 @@ class subscriber implements EventSubscriber
         $action = $this->repligard_updates[$entity];
         unset($this->repligard_updates[$entity]);
 
+        self::update_repligard($em, [$entity->guid], $action);
+        self::sync_repligard_em($em, [$entity->guid], $action);
+    }
+
+    /**
+     * Set the action of the given guids' repligard entries in the database
+     *
+     * @param string[] $guids
+     */
+    public static function update_repligard(EntityManagerInterface $em, array $guids, int $action) : void
+    {
         $cm = $em->getClassMetadata(connection::get_fqcn('midgard_repligard'));
         $conn = $em->getConnection();
         $qs = $em->getConfiguration()->getQuoteStrategy();
@@ -156,16 +168,27 @@ class subscriber implements EventSubscriber
         $conn->executeStatement(
             'UPDATE ' . $qs->getTableName($cm, $platform) .
             ' SET ' . $qs->getColumnName('object_action', $cm, $platform) . ' = ?' .
-            ' WHERE ' . $qs->getColumnName('guid', $cm, $platform) . ' = ?',
-            [$action, $entity->guid],
-            [Types::INTEGER, Types::STRING]
+            ' WHERE ' . $qs->getColumnName('guid', $cm, $platform) . ' IN (?)',
+            [$action, $guids],
+            [Types::INTEGER, ArrayParameterType::STRING]
         );
+    }
 
-        // keep an already managed entry in sync, so that it doesn't return a stale value
+    /**
+     * Keep already managed repligard entries in sync with update_repligard(),
+     * so that they don't return a stale value
+     *
+     * @param string[] $guids
+     */
+    public static function sync_repligard_em(EntityManagerInterface $em, array $guids, int $action) : void
+    {
+        $rootname = $em->getClassMetadata(connection::get_fqcn('midgard_repligard'))->rootEntityName;
         $uow = $em->getUnitOfWork();
-        if ($entry = $uow->tryGetById($entity->guid, $cm->rootEntityName)) {
-            $entry->object_action = $action;
-            $uow->setOriginalEntityProperty(spl_object_id($entry), 'object_action', $action);
+        foreach ($guids as $guid) {
+            if ($entry = $uow->tryGetById($guid, $rootname)) {
+                $entry->object_action = $action;
+                $uow->setOriginalEntityProperty(spl_object_id($entry), 'object_action', $action);
+            }
         }
     }
 

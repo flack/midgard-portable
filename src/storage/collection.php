@@ -8,6 +8,7 @@
 namespace midgard\portable\storage;
 
 use midgard\portable\query;
+use midgard\portable\api\error\exception;
 
 /**
  * Query helper for attachments/parameters.
@@ -60,13 +61,38 @@ class collection extends query
     {
         $this->include_deleted();
         $this->apply_constraints($constraints);
-        $purged_count = 0;
-        foreach ($this->execute() as $item) {
-            if ($item->purge()) {
-                $purged_count++;
-            }
+        $this->check_groups();
+
+        $this->qb->select('c.guid');
+        $guids = $this->run_query($this->qb->getQuery()->getSingleColumnResult(...));
+        if (empty($guids)) {
+            return 0;
         }
-        return $purged_count;
+        $em = $this->qb->getEntityManager();
+
+        try {
+            // not $em->wrapInTransaction(): that flushes the whole unit of work and closes the EM on failure
+            $count = $em->getConnection()->transactional(function () use ($em, $guids) : int {
+                $count = $this->run_query($em->createQueryBuilder()
+                    ->delete($this->classname, 'c')
+                    ->where('c.guid IN (:guids)')
+                    ->setParameter('guids', $guids)
+                    ->getQuery()->execute(...));
+
+                subscriber::update_repligard($em, $guids, subscriber::ACTION_PURGE);
+
+                return $count;
+            });
+        } catch (\Exception $e) {
+            exception::internal($e);
+            return 0;
+        }
+
+        // after the commit, so that a rollback doesn't leave them out of sync
+        subscriber::sync_repligard_em($em, $guids, subscriber::ACTION_PURGE);
+
+        exception::ok();
+        return $count;
     }
 
     private function apply_constraints(array $constraints)
