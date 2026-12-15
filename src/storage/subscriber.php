@@ -21,7 +21,6 @@ use Doctrine\DBAL\Schema\Table;
 use Doctrine\ORM\Tools\ToolEvents;
 use Doctrine\ORM\Tools\Event\GenerateSchemaTableEventArgs;
 use Doctrine\DBAL\Types\Types;
-use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\Persistence\Event\LifecycleEventArgs;
 use Doctrine\DBAL\Platforms\AbstractMySQLPlatform;
 use Doctrine\DBAL\Platforms\AbstractPlatform;
@@ -160,18 +159,14 @@ class subscriber implements EventSubscriber
      */
     public static function update_repligard(EntityManagerInterface $em, array $guids, int $action) : void
     {
-        $cm = $em->getClassMetadata(connection::get_fqcn('midgard_repligard'));
-        $conn = $em->getConnection();
-        $qs = $em->getConfiguration()->getQuoteStrategy();
-        $platform = $conn->getDatabasePlatform();
-
-        $conn->executeStatement(
-            'UPDATE ' . $qs->getTableName($cm, $platform) .
-            ' SET ' . $qs->getColumnName('object_action', $cm, $platform) . ' = ?' .
-            ' WHERE ' . $qs->getColumnName('guid', $cm, $platform) . ' IN (?)',
-            [$action, $guids],
-            [Types::INTEGER, ArrayParameterType::STRING]
-        );
+        $em->createQueryBuilder()
+            ->update(connection::get_fqcn('midgard_repligard'), 'r')
+            ->set('r.object_action', ':action')
+            ->where('r.guid IN (:guids)')
+            ->setParameter('action', $action)
+            ->setParameter('guids', $guids)
+            ->getQuery()
+            ->execute();
     }
 
     /**
