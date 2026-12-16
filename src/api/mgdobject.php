@@ -611,19 +611,15 @@ abstract class mgdobject extends dbobject
             'domain' => $domain,
             'name' => $name,
         ];
-        $params = $this->get_collection('midgard_parameter')->find($constraints);
 
-        // check value
         if (in_array($value, [false, null, ''], true)) {
-            if (empty($params)) {
-                exception::not_exists();
-                return false;
-            }
-            foreach ($params as $param) {
-                $stat = $param->delete();
-            }
-            return $stat;
+            // collection::delete() sets OK on success and INTERNAL on failure, but
+            // leaves the error untouched if nothing matched, so this remains in that case
+            exception::not_exists();
+            return $this->get_collection('midgard_parameter')->delete($constraints) > 0;
         }
+
+        $params = $this->get_collection('midgard_parameter')->find($constraints);
 
         $om = new objectmanager(connection::get_em());
         try {
