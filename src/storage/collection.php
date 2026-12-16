@@ -9,6 +9,8 @@ namespace midgard\portable\storage;
 
 use midgard\portable\query;
 use midgard\portable\api\error\exception;
+use midgard\portable\storage\interfaces\metadata;
+use Doctrine\ORM\QueryBuilder;
 
 /**
  * Query helper for attachments/parameters.
@@ -48,38 +50,63 @@ class collection extends query
     public function delete(array $constraints) : int
     {
         $this->apply_constraints($constraints);
-        $deleted_count = 0;
-        foreach ($this->execute() as $item) {
-            if ($item->delete()) {
-                $deleted_count++;
-            }
+
+        $query = $this->qb->getEntityManager()->createQueryBuilder()
+            ->update($this->classname, 'c')
+            ->set('c.' . metadata::DELETED_FIELD, ':deleted')
+            ->set('c.metadata_revised', ':revised')
+            ->set('c.metadata_revision', 'c.metadata_revision + 1')
+            ->setParameter('deleted', true)
+            ->setParameter('revised', new \midgard_datetime());
+        if ($user = connection::get_user()) {
+            $query
+                ->set('c.metadata_revisor', ':revisor')
+                ->setParameter('revisor', $user->person);
         }
-        return $deleted_count;
+
+        return $this->run_batch($query, subscriber::ACTION_DELETE);
     }
 
     public function purge(array $constraints) : int
     {
         $this->include_deleted();
         $this->apply_constraints($constraints);
-        $this->check_groups();
 
-        $this->qb->select('c.guid');
-        $guids = $this->run_query($this->qb->getQuery()->getSingleColumnResult(...));
-        if (empty($guids)) {
+        $query = $this->qb->getEntityManager()->createQueryBuilder()
+            ->delete($this->classname, 'c');
+
+        return $this->run_batch($query, subscriber::ACTION_PURGE);
+    }
+
+    /**
+     * Run the given UPDATE/DELETE on all matching items and set their repligard action
+     *
+     * Like objectmanager::delete(), managed instances of the items are detached afterwards,
+     * since their state is stale now
+     *
+     * @return int The number of affected items
+     */
+    private function run_batch(QueryBuilder $query, int $action) : int
+    {
+        $this->check_groups();
+        $this->qb->select('c.id, c.guid');
+        $items = $this->run_query($this->qb->getQuery()->getArrayResult(...));
+        if (empty($items)) {
             return 0;
         }
+        $guids = array_column($items, 'guid');
         $em = $this->qb->getEntityManager();
+        $batch = $query
+            ->andWhere('c.guid IN (:guids)')
+            ->setParameter('guids', $guids)
+            ->getQuery();
 
         try {
             // not $em->wrapInTransaction(): that flushes the whole unit of work and closes the EM on failure
-            $count = $em->getConnection()->transactional(function () use ($em, $guids) : int {
-                $count = $this->run_query($em->createQueryBuilder()
-                    ->delete($this->classname, 'c')
-                    ->where('c.guid IN (:guids)')
-                    ->setParameter('guids', $guids)
-                    ->getQuery()->execute(...));
+            $count = $em->getConnection()->transactional(function () use ($em, $batch, $guids, $action) : int {
+                $count = $this->run_query($batch->execute(...));
 
-                subscriber::update_repligard($em, $guids, subscriber::ACTION_PURGE);
+                subscriber::update_repligard($em, $guids, $action);
 
                 return $count;
             });
@@ -89,7 +116,14 @@ class collection extends query
         }
 
         // after the commit, so that a rollback doesn't leave them out of sync
-        subscriber::sync_repligard_em($em, $guids, subscriber::ACTION_PURGE);
+        subscriber::sync_repligard_em($em, $guids, $action);
+        $uow = $em->getUnitOfWork();
+        $rootname = $em->getClassMetadata($this->classname)->rootEntityName;
+        foreach (array_column($items, 'id') as $id) {
+            if ($entity = $uow->tryGetById($id, $rootname)) {
+                $em->detach($entity);
+            }
+        }
 
         exception::ok();
         return $count;

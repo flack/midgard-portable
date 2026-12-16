@@ -142,6 +142,55 @@ class attachmentTest extends testcase
         }
     }
 
+    public function test_delete_attachments_batch()
+    {
+        $topic = $this->make_object('midgard_topic');
+        $topic->create();
+        $one = $topic->create_attachment('one');
+        $two = $topic->create_attachment('two');
+        $three = $topic->create_attachment('three');
+        $three->delete();
+
+        // load the repligard entries and one attachment, so that they are managed by the entity manager
+        $classname = connection::get_fqcn('midgard_repligard');
+        foreach ([$one->guid, $two->guid] as $guid) {
+            $this->assertNotNull(self::$em->find($classname, $guid));
+        }
+        $managed = self::$em->find(get_class($one), $one->id);
+
+        $this->assertSame(2, $topic->delete_attachments());
+        $this->assertSame(MGD_ERR_OK, midgard_connection::get_instance()->get_error());
+        $this->assertFalse(self::$em->contains($managed));
+        $this->assertCount(0, $topic->find_attachments());
+
+        foreach ([$one, $two] as $att) {
+            $qb = new \midgard_query_builder($classname);
+            $qb->add_constraint('guid', '=', $att->guid);
+            $results = $qb->execute();
+            $this->assertCount(1, $results);
+            $this->assertEquals(MGD_OBJECT_ACTION_DELETE, $results[0]->object_action, $att->guid);
+
+            $raw = self::$em->getConnection()->fetchOne(
+                'SELECT object_action FROM repligard WHERE guid = ?', [$att->guid]
+            );
+            $this->assertEquals(MGD_OBJECT_ACTION_DELETE, $raw, $att->guid);
+
+            $qb = new \midgard_query_builder(get_class($att));
+            $qb->add_constraint('guid', '=', $att->guid);
+            $qb->include_deleted();
+            $results = $qb->execute();
+            $this->assertTrue($results[0]->metadata->deleted);
+            $this->assertSame($att->metadata->revision + 1, $results[0]->metadata->revision);
+            $this->assertGreaterThanOrEqual($att->metadata->revised->format('U'), $results[0]->metadata->revised->format('U'));
+        }
+
+        // already deleted, so it's not touched
+        $qb = new \midgard_query_builder(get_class($three));
+        $qb->add_constraint('guid', '=', $three->guid);
+        $qb->include_deleted();
+        $this->assertSame($three->metadata->revision, $qb->execute()[0]->metadata->revision);
+    }
+
     public function test_create_attachment()
     {
         $topic = $this->make_object('midgard_topic');
