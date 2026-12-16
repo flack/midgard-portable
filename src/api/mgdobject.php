@@ -619,12 +619,15 @@ abstract class mgdobject extends dbobject
             return $this->get_collection('midgard_parameter')->delete($constraints) > 0;
         }
 
-        $params = $this->get_collection('midgard_parameter')->find($constraints);
+        // Keep the entities managed, so that we can flush an update directly instead of
+        // going through objectmanager::update(), where merge() would load the row again
+        $params = $this->get_collection('midgard_parameter')->find($constraints, false);
 
-        $om = new objectmanager(connection::get_em());
+        $em = connection::get_em();
         try {
             // create new
             if (empty($params)) {
+                $om = new objectmanager($em);
                 $parameter = $om->new_instance(connection::get_fqcn('midgard_parameter'));
                 $parameter->parentguid = $this->guid;
                 $parameter->domain = $domain;
@@ -632,16 +635,20 @@ abstract class mgdobject extends dbobject
                 $parameter->value = $value;
                 $om->create($parameter);
             }
-            // use existing
+            // use existing (freshly loaded and still managed)
             else {
-                $parameter = $params[0];
-                $parameter->value = $value;
-                $om->update($parameter);
+                $params[0]->value = $value;
+                $em->flush($params[0]);
+                exception::ok();
             }
             return true;
         } catch (\Exception $e) {
             exception::internal($e);
             return false;
+        } finally {
+            foreach ($params as $param) {
+                $em->detach($param);
+            }
         }
     }
 

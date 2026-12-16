@@ -26,12 +26,14 @@ class collection extends query
     /**
      * @return \midgard\portable\api\mgdobject[]
      */
-    public function execute() : array
+    public function execute(bool $detach = true) : array
     {
         $this->check_groups();
         $result = $this->run_query($this->qb->getQuery()->getResult(...));
-        foreach ($result as $entity) {
-            $this->qb->getEntityManager()->detach($entity);
+        if ($detach) {
+            foreach ($result as $entity) {
+                $this->qb->getEntityManager()->detach($entity);
+            }
         }
         return $result;
     }
@@ -41,10 +43,14 @@ class collection extends query
         return $this->count() == 0;
     }
 
-    public function find(array $constraints) : array
+    /**
+     * @param bool $detach Set to false to keep the entities managed by the EntityManager
+     * @return \midgard\portable\api\mgdobject[]
+     */
+    public function find(array $constraints, bool $detach = true) : array
     {
         $this->apply_constraints($constraints);
-        return $this->execute();
+        return $this->execute($detach);
     }
 
     public function delete(array $constraints) : int
