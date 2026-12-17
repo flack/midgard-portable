@@ -9,6 +9,9 @@ namespace midgard\portable\mgdschema;
 
 use SimpleXMLElement;
 
+/**
+ * @internal
+ */
 class type
 {
     public $name;

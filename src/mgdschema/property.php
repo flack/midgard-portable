@@ -8,6 +8,9 @@
 namespace midgard\portable\mgdschema;
 
 
+/**
+ * @internal
+ */
 class property implements node
 {
     public $link;

@@ -16,6 +16,8 @@ use Doctrine\DBAL\Types\Types;
 
 /**
  * Hydrates date columns as midgard_datetime, like datetime does for datetime columns
+ *
+ * @internal
  */
 class date extends DateType
 {

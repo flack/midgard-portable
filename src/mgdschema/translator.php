@@ -7,6 +7,9 @@
 
 namespace midgard\portable\mgdschema;
 
+/**
+ * @internal
+ */
 class translator
 {
     const TYPE_NONE = 4;

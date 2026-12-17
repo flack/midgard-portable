@@ -8,6 +8,9 @@ namespace midgard\portable\mapping;
 
 use Doctrine\ORM\Mapping\ClassMetadataFactory;
 
+/**
+ * @internal
+ */
 class factory extends ClassMetadataFactory
 {
     protected function newClassMetadataInstance($className)

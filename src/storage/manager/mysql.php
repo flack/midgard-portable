@@ -17,6 +17,8 @@ use Doctrine\DBAL\Types\Types;
 
 /**
  * This class contains workarounds for reading existing Midgard databases
+ *
+ * @internal
  */
 class mysql extends MySQLSchemaManager
 {

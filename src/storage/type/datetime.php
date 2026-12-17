@@ -14,6 +14,9 @@ use Doctrine\DBAL\Types\ConversionException;
 use Doctrine\DBAL\Types\DateTimeType;
 use Doctrine\DBAL\Types\Types;
 
+/**
+ * @internal
+ */
 class datetime extends DateTimeType
 {
     public const DEFAULT_DATE = '0001-01-01 00:00:00';

@@ -65,6 +65,9 @@ class connection
 
     protected static ?self $instance = null;
 
+    /**
+     * @internal
+     */
     public function __construct(EntityManager $em, string $namespace)
     {
         $this->em = $em;
@@ -92,6 +95,9 @@ class connection
         self::$instance->user = $user;
     }
 
+    /**
+     * @internal
+     */
     public static function get_fqcn(string $classname) : string
     {
         if (self::$instance->namespace) {
@@ -102,6 +108,8 @@ class connection
 
     /**
      * Generate a new GUID
+     *
+     * @internal
      */
     public static function generate_guid() : string
     {
@@ -150,6 +158,9 @@ class connection
         }
     }
 
+    /**
+     * @internal
+     */
     public static function get_parameter(string $name)
     {
         if (!array_key_exists($name, self::$parameters)) {

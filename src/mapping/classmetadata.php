@@ -8,6 +8,9 @@ namespace midgard\portable\mapping;
 
 use Doctrine\ORM\Mapping\ClassMetadata as base_metadata;
 
+/**
+ * @internal
+ */
 class classmetadata extends base_metadata
 {
     public array $midgard = [

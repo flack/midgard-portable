@@ -37,6 +37,9 @@ class metadata
 {
     private readonly mgdobject $object;
 
+    /**
+     * @internal
+     */
     public function __construct(mgdobject $object)
     {
         $this->object = $object;

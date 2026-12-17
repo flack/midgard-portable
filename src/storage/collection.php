@@ -14,6 +14,8 @@ use Doctrine\ORM\QueryBuilder;
 
 /**
  * Query helper for attachments/parameters.
+ *
+ * @internal
  */
 class collection extends query
 {

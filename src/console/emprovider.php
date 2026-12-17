@@ -17,6 +17,8 @@ use Doctrine\ORM\Tools\Console\EntityManagerProvider\UnknownManagerException;
  *
  * The config file is only loaded when a command actually needs the EntityManager,
  * so that list and help work without one.
+ *
+ * @internal
  */
 class emprovider implements EntityManagerProvider
 {

@@ -7,6 +7,9 @@
 
 namespace midgard\portable\mgdschema;
 
+/**
+ * @internal
+ */
 interface node
 {
 }

@@ -14,6 +14,8 @@ use Doctrine\DBAL\Schema\TableDiff;
 
 /**
  * Normalizes MySQL quirks before comparing tables
+ *
+ * @internal
  */
 class comparator extends MySQLComparator
 {

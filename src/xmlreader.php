@@ -12,6 +12,9 @@ use midgard\portable\mgdschema\type;
 use midgard\portable\mgdschema\mixin;
 use SimpleXMLElement;
 
+/**
+ * @internal
+ */
 class xmlreader
 {
     private const NS = "http://www.midgard-project.org/repligard/1.4";

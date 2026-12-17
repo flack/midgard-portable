@@ -11,6 +11,9 @@ use midgard\portable\storage\interfaces\metadata;
 use Doctrine\ORM\Mapping\ClassMetaData;
 use Doctrine\ORM\Query\Filter\SQLFilter;
 
+/**
+ * @internal
+ */
 class softdelete extends SQLFilter
 {
     public function addFilterConstraint(ClassMetadata $targetEntity, $targetTableAlias)

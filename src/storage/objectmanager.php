@@ -15,6 +15,9 @@ use Doctrine\ORM\UnitOfWork;
 use Doctrine\ORM\Proxy\DefaultProxyClassNameResolver;
 use midgard_datetime;
 
+/**
+ * @internal
+ */
 class objectmanager
 {
     private readonly EntityManager $em;

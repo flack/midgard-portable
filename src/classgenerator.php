@@ -19,6 +19,9 @@ use midgard\portable\api\attachment;
 use midgard\portable\api\metadata;
 use midgard\portable\storage\type\datetime;
 
+/**
+ * @internal
+ */
 class classgenerator
 {
     /**

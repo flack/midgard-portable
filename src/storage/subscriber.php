@@ -25,6 +25,9 @@ use Doctrine\Persistence\Event\LifecycleEventArgs;
 use Doctrine\DBAL\Platforms\AbstractMySQLPlatform;
 use Doctrine\DBAL\Platforms\AbstractPlatform;
 
+/**
+ * @internal
+ */
 class subscriber implements EventSubscriber
 {
     const ACTION_NONE = 0;

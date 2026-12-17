@@ -77,71 +77,113 @@ class exception extends base_exception
         parent::__construct($message, $code, $previous);
     }
 
+    /**
+     * @internal
+     */
     public static function ok() : self
     {
         return new self(self::$messages[self::OK], self::OK);
     }
 
+    /**
+     * @internal
+     */
     public static function access_denied() : self
     {
         return new self(self::$messages[self::ACCESS_DENIED], self::ACCESS_DENIED);
     }
 
+    /**
+     * @internal
+     */
     public static function no_metadata() : self
     {
         return new self(self::$messages[self::NO_METADATA], self::NO_METADATA);
     }
 
+    /**
+     * @internal
+     */
     public static function not_object() : self
     {
         return new self(self::$messages[self::NOT_OBJECT], self::NOT_OBJECT);
     }
 
+    /**
+     * @internal
+     */
     public static function not_exists() : self
     {
         return new self(self::$messages[self::NOT_EXISTS], self::NOT_EXISTS);
     }
 
+    /**
+     * @internal
+     */
     public static function invalid_name() : self
     {
         return new self(self::$messages[self::INVALID_NAME], self::INVALID_NAME);
     }
 
+    /**
+     * @internal
+     */
     public static function duplicate() : self
     {
         return new self(self::$messages[self::DUPLICATE], self::DUPLICATE);
     }
 
+    /**
+     * @internal
+     */
     public static function has_dependants() : self
     {
         return new self(self::$messages[self::HAS_DEPENDANTS], self::HAS_DEPENDANTS);
     }
 
+    /**
+     * @internal
+     */
     public static function range() : self
     {
         return new self(self::$messages[self::RANGE], self::RANGE);
     }
 
+    /**
+     * @internal
+     */
     public static function not_connected() : self
     {
         return new self(self::$messages[self::NOT_CONNECTED], self::NOT_CONNECTED);
     }
 
+    /**
+     * @internal
+     */
     public static function sg_notfound() : self
     {
         return new self(self::$messages[self::SG_NOTFOUND], self::SG_NOTFOUND);
     }
 
+    /**
+     * @internal
+     */
     public static function invalid_object() : self
     {
         return new self(self::$messages[self::INVALID_OBJECT], self::INVALID_OBJECT);
     }
 
+    /**
+     * @internal
+     */
     public static function quota() : self
     {
         return new self(self::$messages[self::QUOTA], self::QUOTA);
     }
 
+    /**
+     * @internal
+     */
     public static function internal(base_exception $exception) : self
     {
         $message = self::$messages[self::INTERNAL];
@@ -149,72 +191,114 @@ class exception extends base_exception
         return new self($message . ': ' . $exception->getMessage(), self::INTERNAL, $exception);
     }
 
+    /**
+     * @internal
+     */
     public static function object_name_exists() : self
     {
         return new self(self::$messages[self::OBJECT_NAME_EXISTS], self::OBJECT_NAME_EXISTS);
     }
 
+    /**
+     * @internal
+     */
     public static function object_no_storage() : self
     {
         return new self(self::$messages[self::OBJECT_NO_STORAGE], self::OBJECT_NO_STORAGE);
     }
 
+    /**
+     * @internal
+     */
     public static function object_no_parent() : self
     {
         return new self(self::$messages[self::OBJECT_NO_PARENT], self::OBJECT_NO_PARENT);
     }
 
+    /**
+     * @internal
+     */
     public static function invalid_property_value(?string $message = null) : self
     {
         $message ??= self::$messages[self::INVALID_PROPERTY_VALUE];
         return new self($message, self::INVALID_PROPERTY_VALUE);
     }
 
+    /**
+     * @internal
+     */
     public static function invalid_property(string $property) : self
     {
         return new self(self::$messages[self::INVALID_PROPERTY] . ' "' . $property . '"', self::INVALID_PROPERTY);
     }
 
+    /**
+     * @internal
+     */
     public static function user_data(string $message = 'Unknown error') : self
     {
         return new self($message, self::USER_DATA);
     }
 
+    /**
+     * @internal
+     */
     public static function object_deleted() : self
     {
         return new self(self::$messages[self::OBJECT_DELETED], self::OBJECT_DELETED);
     }
 
+    /**
+     * @internal
+     */
     public static function object_purged() : self
     {
         return new self(self::$messages[self::OBJECT_PURGED], self::OBJECT_PURGED);
     }
 
+    /**
+     * @internal
+     */
     public static function object_exported() : self
     {
         return new self(self::$messages[self::OBJECT_EXPORTED], self::OBJECT_EXPORTED);
     }
 
+    /**
+     * @internal
+     */
     public static function object_imported() : self
     {
         return new self(self::$messages[self::OBJECT_IMPORTED], self::OBJECT_IMPORTED);
     }
 
+    /**
+     * @internal
+     */
     public static function missed_dependence() : self
     {
         return new self(self::$messages[self::MISSED_DEPENDENCE], self::MISSED_DEPENDENCE);
     }
 
+    /**
+     * @internal
+     */
     public static function tree_is_circular() : self
     {
         return new self(self::$messages[self::TREE_IS_CIRCULAR], self::TREE_IS_CIRCULAR);
     }
 
+    /**
+     * @internal
+     */
     public static function object_is_locked() : self
     {
         return new self(self::$messages[self::OBJECT_IS_LOCKED], self::OBJECT_IS_LOCKED);
     }
 
+    /**
+     * @internal
+     */
     public static function get_error_string(int $code) : string
     {
         return self::$messages[$code] ?? "Undefined error";

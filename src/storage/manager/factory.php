@@ -13,6 +13,9 @@ use Doctrine\DBAL\Schema\AbstractSchemaManager;
 use Doctrine\DBAL\Schema\DefaultSchemaManagerFactory;
 use Doctrine\DBAL\Schema\SchemaManagerFactory;
 
+/**
+ * @internal
+ */
 class factory implements SchemaManagerFactory
 {
     public function createSchemaManager(Connection $connection) : AbstractSchemaManager

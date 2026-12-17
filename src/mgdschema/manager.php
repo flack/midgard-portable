@@ -10,6 +10,9 @@ namespace midgard\portable\mgdschema;
 use midgard\portable\xmlreader;
 use midgard\portable\storage\connection;
 
+/**
+ * @internal
+ */
 class manager
 {
     /**
