@@ -100,10 +100,9 @@ $db_config = [
 ];
 $schema_dirs = ['/path/to/my/schemas/'];
 $var_dir = '/path/to/vardir';
-$entity_namespace = '';
 $dev_mode = false;
 
-$driver = new driver($schema_dirs, $var_dir, $entity_namespace);
+$driver = new driver($schema_dirs, $var_dir);
 connection::initialize($driver, $db_config, $dev_mode);
 ```
 

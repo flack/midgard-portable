@@ -55,10 +55,9 @@ class driver implements driver_interface
     private readonly bool $is_fresh_namespace;
 
     /**
-     * @param string $namespace Namespace for the generated entity classes. Internal: only meant for
-     *                          midgard-portable's own unit tests, applications should pass ''
+     * @param string $namespace Internal: only meant for our own unit tests
      */
-    public function __construct(array $schemadirs, string $vardir, string $namespace = 'midgard\\portable\\entities')
+    public function __construct(array $schemadirs, string $vardir, string $namespace = '')
     {
         $this->vardir = $vardir . '/';
         $this->namespace = $namespace;
