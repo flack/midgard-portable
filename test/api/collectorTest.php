@@ -34,7 +34,7 @@ class midgard_collectorTest extends testcase
         self::$_topic = new $classname;
         self::$_topic->name = uniqid("cT_mainTopic");
         self::$_topic->title = uniqid("cT_mainTopic");
-        self::$_topic->metadata_revision = 1;
+        self::$_topic->metadata->score = 1;
         self::$_topic->create();
     }
 
@@ -88,18 +88,18 @@ class midgard_collectorTest extends testcase
         $child_topic->name = uniqid("cT_childTopic");
         $child_topic->title = uniqid("cT_childTopic");
         $child_topic->up = self::$_topic->id;
-        $child_topic->metadata_revision = 4;
+        $child_topic->metadata->score = 4;
         $child_topic->create();
 
         // without adding a value property
         $mc = new \midgard_collector($classname, 'id', $child_topic->id);
         $mc->add_value_property("name");
         $mc->add_value_property("guid");
-        $mc->add_value_property("metadata.revision");
+        $mc->add_value_property("metadata.score");
 
         $mc->add_value_property("up");
         $mc->add_value_property("up.name");
-        $mc->add_value_property("up.metadata.revision");
+        $mc->add_value_property("up.metadata.score");
         $mc->execute();
 
         $keys = $mc->list_keys();
@@ -117,8 +117,8 @@ class midgard_collectorTest extends testcase
         $this->assertArrayNotHasKey("extra", $result);
 
         // metadata property
-        $this->assertArrayHasKey("revision", $result);
-        $this->assertEquals($result["revision"], $child_topic->metadata_revision);
+        $this->assertArrayHasKey("score", $result);
+        $this->assertEquals($result["score"], $child_topic->metadata->score);
 
         // join field
         $this->assertArrayHasKey("up", $result);
@@ -130,8 +130,8 @@ class midgard_collectorTest extends testcase
         $this->assertEquals($result["up_name"], self::$_topic->name);
 
         // combined with metadata property
-        $this->assertArrayHasKey("up_revision", $result);
-        $this->assertEquals($result["up_revision"], self::$_topic->metadata_revision);
+        $this->assertArrayHasKey("up_score", $result);
+        $this->assertEquals($result["up_score"], self::$_topic->metadata->score);
     }
 
     public function test_add_value_property_datetime_of_missing_link()
@@ -272,20 +272,20 @@ class midgard_collectorTest extends testcase
         $child = $this->make_object('midgard_topic');
         $child->name = __FUNCTION__;
         $child->up = self::$_topic->id;
-        $child->metadata_revision = 3;
+        $child->metadata->score = 3;
         $child->create();
 
         $mc = new \midgard_collector($classname, 'id', $child->id);
         $mc->set_key_property('guid');
         $mc->add_value_property('name');
         $mc->add_value_property('up');
-        $mc->add_value_property('metadata.revision');
+        $mc->add_value_property('metadata.score');
 
         $expected = [
             $child->guid => [
                 'name' => __FUNCTION__,
                 'up' => self::$_topic->id,
-                'revision' => 3,
+                'score' => 3,
             ]
         ];
         $this->assertSame($expected, iterator_to_array($mc->iterate()));

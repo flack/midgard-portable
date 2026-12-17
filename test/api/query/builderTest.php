@@ -330,11 +330,11 @@ class midgard_query_builderTest extends testcase
         // test metadata constraint
         $topic2 = $this->make_object('midgard_topic');
         $topic2->name = "B_" . __FUNCTION__ . "testTwo";
-        $topic2->metadata_revision = 7;
+        $topic2->metadata->score = 7;
         $topic2->extra = "";
         $topic2->create();
         $qb = new \midgard_query_builder($classname);
-        $qb->add_constraint('metadata.revision', '=', 7);
+        $qb->add_constraint('metadata.score', '=', 7);
         $results = $qb->execute();
 
         $this->assertCount(1, $results);
@@ -343,7 +343,7 @@ class midgard_query_builderTest extends testcase
         // test constraint on join field
         $topic3 = $this->make_object('midgard_topic');
         $topic3->name = "C_" . __FUNCTION__ . "testThee";
-        $topic3->metadata_revision = 7;
+        $topic3->metadata->score = 7;
         $topic3->extra = "special";
         $topic3->up = $topic2->id;
         $topic3->create();
@@ -358,7 +358,7 @@ class midgard_query_builderTest extends testcase
 
         // test multiple constraints
         $qb = new \midgard_query_builder($classname);
-        $qb->add_constraint('metadata.revision', '=', 7);
+        $qb->add_constraint('metadata.score', '=', 7);
         $qb->add_constraint('extra', '=', 'special');
         $results = $qb->execute();
 
@@ -371,7 +371,7 @@ class midgard_query_builderTest extends testcase
         $lang = $this->make_object('midgard_language');
         $lang->name = "german";
         $lang->code = "de";
-        $lang->metadata_revision = 7;
+        $lang->metadata->score = 7;
         $lang->create();
 
         $lang2 = $this->make_object('midgard_language');
@@ -399,7 +399,7 @@ class midgard_query_builderTest extends testcase
         // test with join (with metadata)
         $qb = new \midgard_query_builder($classname);
         // this should find the german topics (topic1+topic2)
-        $qb->add_constraint("lang.metadata.revision", "=", 7);
+        $qb->add_constraint("lang.metadata.score", "=", 7);
         $qb->add_order("name");
         $results = $qb->execute();
 

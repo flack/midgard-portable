@@ -1646,17 +1646,17 @@ class mgdobjectTest extends testcase
         $this->assertTrue($topic->is_locked());
 
         $unlocker = self::create_user();
-        $this->assertNotEquals($unlocker->guid, $topic->metadata_locker);
+        $this->assertNotEquals($unlocker->guid, $topic->metadata->locker);
         $this->assertTrue($topic->unlock());
         $this->assertFalse($topic->is_locked());
-        $this->assertEquals($unlocker->guid, $topic->metadata_locker);
+        $this->assertEquals($unlocker->guid, $topic->metadata->locker);
         $this->assertFalse($topic->unlock());
 
         $loaded = $this->make_object('midgard_topic', $topic->id);
         $this->assertFalse($loaded->is_locked());
         $this->assertEquals($unlocker->guid, $loaded->metadata->locker);
         // the DB stores seconds only
-        $this->assertEquals($topic->metadata_locked->format('c'), $loaded->metadata->locked->format('c'));
+        $this->assertEquals($topic->metadata->locked->format('c'), $loaded->metadata->locked->format('c'));
         $this->assertEquals(0, $topic->metadata->revision);
     }
 
@@ -1704,9 +1704,9 @@ class mgdobjectTest extends testcase
 
         $loaded = $this->make_object('midgard_topic', $topic->id);
         $this->assertFalse($loaded->is_approved());
-        $this->assertEquals($topic->metadata_approver, $loaded->metadata->approver);
+        $this->assertEquals($topic->metadata->approver, $loaded->metadata->approver);
         // the DB stores seconds only
-        $this->assertEquals($topic->metadata_approved->format('c'), $loaded->metadata->approved->format('c'));
+        $this->assertEquals($topic->metadata->approved->format('c'), $loaded->metadata->approved->format('c'));
         $this->assertEquals(0, $topic->metadata->revision);
         $this->assertEquals(0, $loaded->metadata->revision);
     }
