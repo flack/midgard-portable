@@ -211,6 +211,11 @@ class subscriber implements EventSubscriber
         }
         if ($entity instanceof attachment && $entity->location !== '') {
             $path = (new blob($entity))->get_path();
+            // Theoretically the blob can be written more than once in the same request,
+            // so we can't trust the stat cache, see https://bugs.php.net/bug.php?id=72666
+            if (PHP_VERSION_ID < 80319 || (PHP_VERSION_ID >= 80400 && PHP_VERSION_ID < 80405)) {
+                clearstatcache();
+            }
             if (is_file($path)) {
                 $size += filesize($path);
             }
