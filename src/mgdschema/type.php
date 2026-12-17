@@ -51,9 +51,9 @@ class type
         foreach ($attributes as $name => $value) {
             $value = (string) $value;
             if ($name == 'metadata') {
-                $this->has_metadata = ($value === 'true');
+                $this->has_metadata = filter_var($value, FILTER_VALIDATE_BOOLEAN);
             } elseif ($name == 'links_as_entities') {
-                $this->links_as_entities = ($value === 'true');
+                $this->links_as_entities = filter_var($value, FILTER_VALIDATE_BOOLEAN);
             } else {
                 $this->$name = $value;
             }
