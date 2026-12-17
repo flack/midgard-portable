@@ -12,7 +12,7 @@ use midgard\portable\storage\manager\comparator;
 use midgard\portable\api\dbobject;
 use midgard\portable\api\repligard;
 use midgard\portable\api\attachment;
-use midgard_connection;
+use midgard\portable\api\blob;
 use Doctrine\Common\EventSubscriber;
 use Doctrine\Persistence\Mapping\ClassMetadata;
 use Doctrine\ORM\Events;
@@ -210,7 +210,7 @@ class subscriber implements EventSubscriber
             };
         }
         if ($entity instanceof attachment && $entity->location !== '') {
-            $path = midgard_connection::get_instance()->config->blobdir . DIRECTORY_SEPARATOR . $entity->location;
+            $path = (new blob($entity))->get_path();
             if (is_file($path)) {
                 $size += filesize($path);
             }

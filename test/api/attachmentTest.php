@@ -8,6 +8,7 @@
 namespace midgard\portable\test;
 
 use midgard_connection;
+use midgard\portable\api\blob;
 use midgard\portable\api\error\exception;
 use midgard\portable\storage\connection;
 
@@ -109,6 +110,87 @@ class attachmentTest extends testcase
         $qb->add_constraint('parentguid', '=', $topic->guid);
         $qb->include_deleted();
         $this->assertCount(0, $qb->execute());
+    }
+
+    public function test_purge_blob()
+    {
+        $topic = $this->make_object('midgard_topic');
+        $this->assert_api('create', $topic);
+        $att = $topic->create_attachment(__FUNCTION__);
+        $blob = new blob($att);
+        $this->assertTrue($blob->write_content('X'));
+        $this->assert_api('update', $att);
+        $path = $blob->get_path();
+
+        // soft delete keeps the file, so that the attachment can be undeleted
+        $this->assert_api('delete', $att);
+        $this->assertFileExists($path);
+
+        $this->assert_api('purge', $att);
+        $this->assertFileDoesNotExist($path);
+    }
+
+    public function test_purge_blob_failure()
+    {
+        if (function_exists('posix_geteuid') && posix_geteuid() === 0) {
+            $this->markTestSkipped('root can delete files in read-only directories');
+        }
+        $topic = $this->make_object('midgard_topic');
+        $this->assert_api('create', $topic);
+        $att = $topic->create_attachment(__FUNCTION__);
+        $blob = new blob($att);
+        $this->assertTrue($blob->write_content('X'));
+        $this->assert_api('update', $att);
+        $path = $blob->get_path();
+
+        chmod(dirname($path), 0555);
+        try {
+            $this->assert_api('purge', $att, MGD_ERR_INTERNAL);
+        } finally {
+            chmod(dirname($path), 0777);
+        }
+        $this->assertFileExists($path);
+        unlink($path);
+
+        $qb = new \midgard_query_builder(connection::get_fqcn('midgard_attachment'));
+        $qb->add_constraint('guid', '=', $att->guid);
+        $qb->include_deleted();
+        $this->assertCount(0, $qb->execute(), 'the record is purged regardless');
+    }
+
+    public function test_purge_without_blob()
+    {
+        $topic = $this->make_object('midgard_topic');
+        $this->assert_api('create', $topic);
+        $att = $topic->create_attachment(__FUNCTION__);
+        $this->assert_api('purge', $att);
+        $this->assertSame('', $att->location);
+    }
+
+    public function test_purge_attachments_blob()
+    {
+        $topic = $this->make_object('midgard_topic');
+        $this->assert_api('create', $topic);
+        $paths = [];
+        foreach (['one', 'two', 'three'] as $name) {
+            $att = $topic->create_attachment($name);
+            $blob = new blob($att);
+            $this->assertTrue($blob->write_content($name));
+            $this->assert_api('update', $att);
+            $paths[$name] = $blob->get_path();
+        }
+
+        $this->assertSame(1, $topic->purge_attachments(['name' => 'one']));
+        $this->assertFileDoesNotExist($paths['one']);
+        $this->assertFileExists($paths['two']);
+
+        $this->assertSame(1, $topic->purge_attachments(['name' => 'two'], false));
+        $this->assertFileExists($paths['two']);
+        unlink($paths['two']);
+
+        $topic->create_attachment('empty');
+        $this->assertSame(2, $topic->purge_attachments());
+        $this->assertFileDoesNotExist($paths['three']);
     }
 
     public function test_purge_attachments_repligard()

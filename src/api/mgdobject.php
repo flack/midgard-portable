@@ -685,11 +685,11 @@ abstract class mgdobject extends dbobject
 
     /**
      * @return boolean False if one or more attachments couldn't be deleted
-     * @todo Implement delete_blob & return value
+     * @todo Implement return value
      */
     public function purge_attachments(array $constraints = [], bool $delete_blob = true)
     {
-        return $this->get_collection('midgard_attachment')->purge($constraints);
+        return $this->get_collection('midgard_attachment')->purge($constraints, $delete_blob);
     }
 
     public function create_attachment(string $name, string $title = '', string $mimetype = '') : ?attachment

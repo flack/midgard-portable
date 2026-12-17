@@ -8,6 +8,7 @@
 namespace midgard\portable\storage;
 
 use midgard\portable\query;
+use midgard\portable\api\blob;
 use midgard\portable\api\error\exception;
 use midgard\portable\storage\interfaces\metadata;
 use Doctrine\ORM\QueryBuilder;
@@ -75,7 +76,10 @@ class collection extends query
         return $this->run_batch($query, subscriber::ACTION_DELETE);
     }
 
-    public function purge(array $constraints) : int
+    /**
+     * @param bool $delete_blobs Also remove the blob files (attachments only)
+     */
+    public function purge(array $constraints, bool $delete_blobs = false) : int
     {
         $this->include_deleted();
         $this->apply_constraints($constraints);
@@ -83,7 +87,7 @@ class collection extends query
         $query = $this->qb->getEntityManager()->createQueryBuilder()
             ->delete($this->classname, 'c');
 
-        return $this->run_batch($query, subscriber::ACTION_PURGE);
+        return $this->run_batch($query, subscriber::ACTION_PURGE, $delete_blobs);
     }
 
     /**
@@ -92,12 +96,13 @@ class collection extends query
      * Like objectmanager::delete(), managed instances of the items are detached afterwards,
      * since their state is stale now
      *
+     * @param bool $delete_blobs Remove the items' blob files (attachments only)
      * @return int The number of affected items
      */
-    private function run_batch(QueryBuilder $query, int $action) : int
+    private function run_batch(QueryBuilder $query, int $action, bool $delete_blobs = false) : int
     {
         $this->check_groups();
-        $this->qb->select('c.id, c.guid');
+        $this->qb->select('c.id, c.guid' . ($delete_blobs ? ', c.location' : ''));
         $items = $this->run_query($this->qb->getQuery()->getArrayResult(...));
         if (empty($items)) {
             return 0;
@@ -132,8 +137,14 @@ class collection extends query
                 $em->detach($entity);
             }
         }
-
         exception::ok();
+        if ($delete_blobs) {
+            // after the commit, so that a rollback doesn't lose the files.
+            // A failure leaves its error status in place
+            foreach (array_column($items, 'location') as $location) {
+                blob::purge($location);
+            }
+        }
         return $count;
     }
 

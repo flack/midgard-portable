@@ -25,4 +25,12 @@ class attachment extends mgdobject
     protected $location = '';
     protected $mimetype = '';
     protected $parentguid = '';
+
+    /**
+     * Also returns false if the file can't be deleted (even though the record is purged by then)
+     */
+    public function purge() : bool
+    {
+        return parent::purge() && blob::purge($this->location);
+    }
 }
