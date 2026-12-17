@@ -7,6 +7,9 @@
 
 namespace midgard\portable\storage\interfaces;
 
+/**
+ * @internal
+ */
 interface metadata
 {
     const DELETED_FIELD = 'metadata_deleted';
