@@ -45,7 +45,7 @@ class midgard_storage
             // Precomputed bcrypt hash of 'password'
             $admin->password = '$2y$04$dSeTIVMLXq42na4LPcc93ejw5oPIPgfJ19CB3GykeHulWm5xDwL/y';
             $admin->active = true;
-            $admin->usertype = 2;
+            $admin->usertype = MIDGARD_USER_TYPE_ADMIN;
             $admin->set_person($person);
             $admin->create();
         }

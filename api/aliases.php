@@ -13,12 +13,17 @@ use midgard\portable\api\dbobject;
 use midgard\portable\api\mgdobject;
 use midgard\portable\api\metadata;
 use midgard\portable\api\blob;
+use midgard\portable\api\user;
 
 const MGD_OBJECT_ACTION_NONE = subscriber::ACTION_NONE;
 const MGD_OBJECT_ACTION_DELETE = subscriber::ACTION_DELETE;
 const MGD_OBJECT_ACTION_PURGE = subscriber::ACTION_PURGE;
 const MGD_OBJECT_ACTION_CREATE = subscriber::ACTION_CREATE;
 const MGD_OBJECT_ACTION_UPDATE = subscriber::ACTION_UPDATE;
+
+const MIDGARD_USER_TYPE_NONE = user::TYPE_NONE;
+const MIDGARD_USER_TYPE_USER = user::TYPE_USER;
+const MIDGARD_USER_TYPE_ADMIN = user::TYPE_ADMIN;
 
 const MGD_TYPE_NONE = translator::TYPE_NONE;
 const MGD_TYPE_STRING = translator::TYPE_STRING;

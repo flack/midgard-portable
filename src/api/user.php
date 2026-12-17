@@ -24,6 +24,10 @@ use midgard\portable\api\error\exception;
  */
 class user extends dbobject
 {
+    public const TYPE_NONE = 0;
+    public const TYPE_USER = 1;
+    public const TYPE_ADMIN = 2;
+
     private ?person $person_object = null;
 
     protected $id;
@@ -90,9 +94,14 @@ class user extends dbobject
         return true;
     }
 
+    public function is_user() : bool
+    {
+        return $this->usertype == self::TYPE_USER;
+    }
+
     public function is_admin() : bool
     {
-        return $this->usertype == 2;
+        return $this->usertype == self::TYPE_ADMIN;
     }
 
     public function set_person(person $person)

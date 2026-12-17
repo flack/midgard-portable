@@ -155,11 +155,23 @@ class userTest extends testcase
         $this->assertEquals($user, connection::get_user());
     }
 
+    public function test_is_user()
+    {
+        $user = $this->make_object('midgard_user');
+        $this->assertSame(MIDGARD_USER_TYPE_NONE, $user->usertype);
+        $this->assertFalse($user->is_user());
+        $user->usertype = MIDGARD_USER_TYPE_USER;
+        $this->assertTrue($user->is_user());
+        $this->assertFalse($user->is_admin());
+        $user->usertype = MIDGARD_USER_TYPE_ADMIN;
+        $this->assertFalse($user->is_user());
+    }
+
     public function test_is_admin()
     {
         $user = $this->make_object('midgard_user');
         $this->assertFalse($user->is_admin());
-        $user->usertype = 2;
+        $user->usertype = MIDGARD_USER_TYPE_ADMIN;
         $this->assertTrue($user->is_admin());
     }
 
