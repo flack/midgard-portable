@@ -25,20 +25,6 @@ class parameterTest extends testcase
         $tool->createSchema($classes);
     }
 
-    public function test_get_label()
-    {
-        $topic = $this->make_object('midgard_topic');
-        $topic->name = __FUNCTION__;
-        $topic->create();
-
-        $topic->set_parameter("midcom.core", "test", "some value");
-        $params = $topic->list_parameters();
-        $this->assertCount(1, $params);
-
-        $param = array_shift($params);
-        $this->assertEquals("midcom.core test", $param->get_label());
-    }
-
     public function test_parameter_proxy()
     {
         $classname = connection::get_fqcn('midgard_topic');
@@ -54,6 +40,7 @@ class parameterTest extends testcase
         $this->assertCount(1, $params);
 
         $param = array_shift($params);
-        $this->assertEquals("midcom.core test", $param->get_label());
+        $this->assertEquals("midcom.core", $param->domain);
+        $this->assertEquals("test", $param->name);
     }
 }
