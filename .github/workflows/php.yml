@@ -64,5 +64,5 @@ jobs:
     - name: Run test suite
       run: vendor/bin/phpunit
       env:
-        DB: travis/${{ matrix.db }}
+        DB: ci/${{ matrix.db }}
         MYSQL_PORT: ${{ job.services.mysql.ports[3306] }}
