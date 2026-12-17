@@ -11,6 +11,8 @@ use midgard\portable\storage\interfaces\metadata;
 use midgard\portable\storage\manager\comparator;
 use midgard\portable\api\dbobject;
 use midgard\portable\api\repligard;
+use midgard\portable\api\attachment;
+use midgard_connection;
 use Doctrine\Common\EventSubscriber;
 use Doctrine\Persistence\Mapping\ClassMetadata;
 use Doctrine\ORM\Events;
@@ -206,6 +208,12 @@ class subscriber implements EventSubscriber
                 Types::DATE_MUTABLE => $size += 10, // Y-m-d
                 default => $size += strlen($entity->$name),
             };
+        }
+        if ($entity instanceof attachment && $entity->location !== '') {
+            $path = midgard_connection::get_instance()->config->blobdir . DIRECTORY_SEPARATOR . $entity->location;
+            if (is_file($path)) {
+                $size += filesize($path);
+            }
         }
         return $size;
     }

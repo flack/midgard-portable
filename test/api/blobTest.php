@@ -97,6 +97,27 @@ class blobTest extends testcase
         $this->assertSame('X', $blob->read_content());
     }
 
+    public function test_metadata_size()
+    {
+        $topic = $this->make_object('midgard_topic');
+        $this->assert_api('create', $topic);
+
+        $att = $this->make_object('midgard_attachment');
+        $att->name = uniqid();
+        $att->parentguid = $topic->guid;
+        $blob = new blob($att);
+        $this->assertTrue($blob->write_content(str_repeat('x', 1000)));
+        $this->assert_api('create', $att);
+        $this->assertGreaterThanOrEqual(1000, $att->metadata->size);
+        $this->assert_api('update', $att);
+        $initial = $att->metadata->size;
+
+        $this->assertTrue($blob->write_content(str_repeat('x', 1500)));
+        $this->assert_api('update', $att);
+        $this->assertSame($initial + 500, $att->metadata->size);
+        $this->assertSame($att->metadata->size, $this->make_object('midgard_attachment', $att->id)->metadata->size);
+    }
+
     public function test_remove_file()
     {
         $att = $this->make_object('midgard_attachment');
