@@ -456,6 +456,44 @@ class midgard_query_builderTest extends testcase
         $this->assertCount(2, $results);
     }
 
+    public function test_add_order_double_join()
+    {
+        $this->purge_all('midgard_article');
+        $this->purge_all('midgard_topic');
+
+        // parent names sort opposite to child names, so ordering by the
+        // wrong join (topic.name instead of topic.up.name) gives a different result
+        $topics = [];
+        foreach (['parent_z' => 'child_a', 'parent_a' => 'child_z', '' => 'child_m'] as $parent_name => $child_name) {
+            $parent = null;
+            if ($parent_name) {
+                $parent = $this->make_object('midgard_topic');
+                $parent->name = $parent_name;
+                $this->assert_api('create', $parent);
+            }
+            $child = $this->make_object('midgard_topic');
+            $child->name = $child_name;
+            $child->up = $parent?->id ?? 0;
+            $this->assert_api('create', $child);
+
+            $article = $this->make_object('midgard_article');
+            $article->name = 'in_' . $child_name;
+            $article->topic = $child->id;
+            $this->assert_api('create', $article);
+        }
+
+        $classname = connection::get_fqcn('midgard_article');
+
+        $qb = new \midgard_query_builder($classname);
+        $this->assertTrue($qb->add_order('topic.up.name', 'ASC'));
+        // child_m's topic has no parent: the left join keeps it, with NULL sorting first
+        $this->assertSame(['in_child_m', 'in_child_z', 'in_child_a'], array_column($qb->execute(), 'name'));
+
+        $qb = new \midgard_query_builder($classname);
+        $this->assertTrue($qb->add_order('topic.up.name', 'DESC'));
+        $this->assertSame(['in_child_a', 'in_child_z', 'in_child_m'], array_column($qb->execute(), 'name'));
+    }
+
     public function test_add_constraint_double_collection_join()
     {
         $classname_t = connection::get_fqcn('midgard_topic');
