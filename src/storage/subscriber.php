@@ -60,12 +60,6 @@ class subscriber implements EventSubscriber
 
     private function on_create(dbobject $entity, EntityManagerInterface $em)
     {
-        $cm = $em->getClassMetadata(get_class($entity));
-        if (   !($entity instanceof repligard)
-            && empty($entity->guid)) {
-            $entity->set_guid(connection::generate_guid());
-            $em->getUnitOfWork()->recomputeSingleEntityChangeSet($cm, $entity);
-        }
         $this->repligard->track_create($entity, $em);
 
         if ($entity instanceof metadata) {

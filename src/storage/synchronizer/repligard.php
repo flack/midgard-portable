@@ -44,13 +44,19 @@ class repligard
     }
 
     /**
-     * For scheduled insertions in onFlush: persists the entry, so that it is inserted
-     * in the same flush. The entity must already have its guid
+     * For scheduled insertions in onFlush: generates the entity's guid unless one was
+     * set before, and persists the entry, so that it is inserted in the same flush
      */
     public function track_create(dbobject $entity, EntityManagerInterface $em) : void
     {
         if ($entity instanceof entry) {
             return;
+        }
+        if (empty($entity->guid)) {
+            $entity_cm = $em->getClassMetadata(get_class($entity));
+            // not set_guid(): only mgdobject has it, and it resets the connection's error
+            $entity_cm->setFieldValue($entity, 'guid', connection::generate_guid());
+            $em->getUnitOfWork()->recomputeSingleEntityChangeSet($entity_cm, $entity);
         }
         $om = new objectmanager($em);
         $cm = $em->getClassMetadata(connection::get_fqcn('midgard_repligard'));

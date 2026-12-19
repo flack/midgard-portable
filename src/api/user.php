@@ -130,7 +130,6 @@ class user extends dbobject
             exception::duplicate();
             return false;
         }
-        $this->guid = connection::generate_guid();
         try {
             $om = new objectmanager(connection::get_em());
             $om->create($this);

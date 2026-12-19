@@ -160,6 +160,28 @@ class personTest extends testcase
         self::$em->detach($repligard);
     }
 
+    public function test_doctrine_remove_deletes_users_created_in_same_flush()
+    {
+        $person = $this->make_object('midgard_person');
+        $this->assert_api('create', $person);
+
+        $user = $this->make_object('midgard_user');
+        $user->authtype = 'Legacy';
+        $user->login = __FUNCTION__;
+        $user->active = true;
+        $user->person = $person->guid;
+        self::$em->persist($user);
+        // insertions run before deletions, so the account exists when its person's accounts are removed
+        self::$em->remove(self::$em->find(get_class($person), $person->id));
+        self::$em->flush();
+
+        $this->assertNotEmpty($user->guid);
+        $this->assertNull($this->is_active($user->guid));
+        $this->assertFalse(self::$em->contains($user));
+        $action = self::$em->getConnection()->fetchOne('SELECT object_action FROM repligard WHERE guid = ?', [$user->guid]);
+        $this->assertEquals(MGD_OBJECT_ACTION_PURGE, $action);
+    }
+
     public function test_delete_rollback_keeps_users()
     {
         $person = $this->make_object('midgard_person');
