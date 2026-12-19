@@ -8,7 +8,6 @@
 namespace midgard\portable\storage;
 
 use midgard\portable\query;
-use midgard\portable\api\blob;
 use midgard\portable\api\error\exception;
 use midgard\portable\storage\interfaces\metadata;
 use midgard\portable\storage\synchronizer\repligard;
@@ -143,7 +142,7 @@ class collection extends query
             // after the commit, so that a rollback doesn't lose the files.
             // A failure leaves its error status in place
             foreach (array_column($items, 'location') as $location) {
-                blob::purge($location);
+                synchronizer\blob::purge($location);
             }
         }
         return $count;

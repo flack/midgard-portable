@@ -78,7 +78,9 @@ class repligard
     }
 
     /**
-     * For scheduled deletions in onFlush. A proxy must already be initialized
+     * For scheduled deletions in onFlush, while the row is still there.
+     * An uninitialized proxy must be loaded first, with the softdelete filter off
+     * (see subscriber::on_remove()): loading it on access would fail for deleted objects
      */
     public function track_remove(dbobject $entity) : void
     {

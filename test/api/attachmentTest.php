@@ -11,6 +11,7 @@ use midgard_connection;
 use midgard\portable\api\blob;
 use midgard\portable\api\error\exception;
 use midgard\portable\storage\connection;
+use Monolog\Handler\TestHandler;
 
 class attachmentTest extends testcase
 {
@@ -143,13 +144,22 @@ class attachmentTest extends testcase
         $this->assert_api('update', $att);
         $path = $blob->get_path();
 
+        // synchronizer\blob deletes the file after the flush, and objectmanager::purge()
+        // resets the error afterwards, so the failure is only logged
+        $log = new TestHandler;
+        connection::log()->pushHandler($log);
         chmod(dirname($path), 0555);
         try {
-            $this->assert_api('purge', $att, MGD_ERR_INTERNAL);
+            $this->assert_api('purge', $att);
         } finally {
             chmod(dirname($path), 0777);
+            connection::log()->popHandler();
         }
         $this->assertFileExists($path);
+        $this->assertTrue($log->hasCriticalThatPasses(
+            fn($record) => str_contains($record['context']['exception']->getMessage(), 'Could not delete blob file')
+                && str_contains($record['context']['exception']->getMessage(), $path)
+        ));
         unlink($path);
 
         $qb = new \midgard_query_builder(connection::get_fqcn('midgard_attachment'));
@@ -165,6 +175,85 @@ class attachmentTest extends testcase
         $att = $topic->create_attachment(__FUNCTION__);
         $this->assert_api('purge', $att);
         $this->assertSame('', $att->location);
+    }
+
+    private function create_attachment_with_blob(string $name) : array
+    {
+        $topic = $this->make_object('midgard_topic');
+        $this->assert_api('create', $topic);
+        $att = $topic->create_attachment($name);
+        $blob = new blob($att);
+        $this->assertTrue($blob->write_content('X'));
+        $this->assert_api('update', $att);
+        return [$att, $blob->get_path()];
+    }
+
+    public function test_doctrine_remove_purges_blob()
+    {
+        [$att, $path] = $this->create_attachment_with_blob(__FUNCTION__);
+
+        $managed = self::$em->find(get_class($att), $att->id);
+        self::$em->remove($managed);
+        self::$em->flush();
+        $this->assertFileDoesNotExist($path);
+    }
+
+    public function test_doctrine_remove_proxy_purges_blob()
+    {
+        [$att, $path] = $this->create_attachment_with_blob(__FUNCTION__);
+
+        $proxy = self::$em->getReference(get_class($att), $att->id);
+        $this->assertTrue(self::$em->getUnitOfWork()->isUninitializedObject($proxy));
+        self::$em->remove($proxy);
+        self::$em->flush();
+        $this->assertFileDoesNotExist($path);
+    }
+
+    public function test_doctrine_remove_rollback_keeps_blob()
+    {
+        [$att, $path] = $this->create_attachment_with_blob(__FUNCTION__);
+
+        // a failed flush closes its EntityManager, so use a second one on the same connection.
+        // It shares the event manager, and with it the subscriber
+        $evm = self::$em->getEventManager();
+        $em = new \Doctrine\ORM\EntityManager(self::$em->getConnection(), self::$em->getConfiguration(), $evm);
+        // runs inside the transaction, after the DELETE
+        $failing = new class {
+            public function postRemove()
+            {
+                throw new \RuntimeException('postRemove failed');
+            }
+        };
+        $evm->addEventListener([\Doctrine\ORM\Events::postRemove], $failing);
+        try {
+            $em->remove($em->find(get_class($att), $att->id));
+            try {
+                $em->flush();
+                $this->fail('flush should have failed');
+            } catch (\RuntimeException $e) {
+                $this->assertSame('postRemove failed', $e->getMessage());
+            }
+        } finally {
+            $evm->removeEventListener([\Doctrine\ORM\Events::postRemove], $failing);
+        }
+        $this->assertFileExists($path);
+
+        // the next flush doesn't purge the failed flush's files
+        $other = $this->make_object('midgard_topic');
+        $this->assert_api('create', $other);
+        $this->assertFileExists($path);
+
+        $table = self::$em->getConnection()->createSchemaManager()->introspectTable('blobs');
+        if (   $table->hasOption('engine')
+            && in_array($table->getOption('engine'), ['MyISAM', 'Aria'], true)) {
+            // no transactions, so the row stays deleted and the file is left behind
+            $this->assertNull(self::$em->find(get_class($att), $att->id));
+            unlink($path);
+            return;
+        }
+        $this->assertNotNull(self::$em->find(get_class($att), $att->id), 'the delete was rolled back');
+        $this->assert_api('purge', $att);
+        $this->assertFileDoesNotExist($path);
     }
 
     public function test_purge_attachments_blob()

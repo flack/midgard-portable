@@ -6,8 +6,8 @@
  */
 namespace midgard\portable\api;
 
-use midgard\portable\api\error\exception;
 use midgard\portable\storage\connection;
+use midgard\portable\storage\synchronizer;
 use midgard_connection;
 
 class blob
@@ -38,7 +38,7 @@ class blob
 
     public function remove_file() : bool
     {
-        return self::purge($this->attachment->location, false);
+        return synchronizer\blob::purge($this->attachment->location, false);
     }
 
     public function get_handler(string $mode = 'w')
@@ -54,45 +54,7 @@ class blob
             $subdir2 = strtoupper($location[1]);
             $this->attachment->location = $subdir1 . DIRECTORY_SEPARATOR . $subdir2 . DIRECTORY_SEPARATOR . $location;
         }
-        return self::build_path($this->attachment->location);
-    }
-
-    private static function build_path(string $location) : string
-    {
-        return midgard_connection::get_instance()->config->blobdir . DIRECTORY_SEPARATOR . $location;
-    }
-
-    /**
-     * Remove the blob file at the given location
-     *
-     * @internal
-     * @param bool $allow_empty Treat a missing location or file as success instead of an error
-     */
-    public static function purge(string $location, bool $allow_empty = true) : bool
-    {
-        if ($location === '') {
-            if ($allow_empty) {
-                return true;
-            }
-            new exception('Blob location is not set', exception::INTERNAL);
-            return false;
-        }
-        $path = self::build_path($location);
-        if (!is_file($path)) {
-            if ($allow_empty) {
-                return true;
-            }
-            new exception('Blob file ' . $path . ' does not exist', exception::INTERNAL);
-            return false;
-        }
-        error_clear_last();
-        if (!@unlink($path)) {
-            $reason = error_get_last()['message'] ?? 'unlink(' . $path . ') failed';
-            new exception('Could not delete blob file: ' . $reason, exception::INTERNAL);
-            return false;
-        }
-        exception::ok();
-        return true;
+        return midgard_connection::get_instance()->config->blobdir . DIRECTORY_SEPARATOR . $this->attachment->location;
     }
 
     public function exists() : bool

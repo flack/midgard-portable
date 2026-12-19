@@ -14,6 +14,7 @@ use Doctrine\Common\EventSubscriber;
 use Doctrine\ORM\Events;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Event\OnFlushEventArgs;
+use Doctrine\ORM\Event\PostFlushEventArgs;
 use Doctrine\Persistence\Event\LifecycleEventArgs;
 
 /**
@@ -25,16 +26,20 @@ class subscriber implements EventSubscriber
 
     private synchronizer\metadata $metadata;
 
+    private synchronizer\blob $blob;
+
     public function __construct()
     {
         $this->repligard = new synchronizer\repligard;
         $this->metadata = new synchronizer\metadata;
+        $this->blob = new synchronizer\blob;
     }
 
     public function onFlush(OnFlushEventArgs $args)
     {
         $em = $args->getObjectManager();
         $uow = $em->getUnitOfWork();
+        $this->blob->reset();
 
         foreach ($uow->getScheduledEntityInsertions() as $entity) {
             $this->on_create($entity, $em);
@@ -94,6 +99,12 @@ class subscriber implements EventSubscriber
             }
         }
         $this->repligard->track_remove($entity);
+        $this->blob->track_remove($entity);
+    }
+
+    public function postFlush(PostFlushEventArgs $args)
+    {
+        $this->blob->purge_pending();
     }
 
     public function postUpdate(LifecycleEventArgs $args)
@@ -110,6 +121,7 @@ class subscriber implements EventSubscriber
     {
         return [
             Events::onFlush,
+            Events::postFlush,
             Events::postUpdate,
             Events::postRemove
         ];
