@@ -39,9 +39,11 @@ class subscriber implements EventSubscriber
     const ACTION_UPDATE = 4;
 
     /**
-     * Repligard updates to write once the entity's own query has run
+     * Repligard updates to write once the entity's own query has run. The guid is
+     * stored, since in postRemove the row is already deleted, so e.g. proxy init
+     * would not be possible anymore
      *
-     * @var \WeakMap<dbobject, int>
+     * @var \WeakMap<dbobject, array{0: int, 1: string}> action and guid
      */
     private \WeakMap $repligard_updates;
 
@@ -64,7 +66,7 @@ class subscriber implements EventSubscriber
         }
 
         foreach ($uow->getScheduledEntityDeletions() as $entity) {
-            $this->on_remove($entity);
+            $this->on_remove($entity, $em);
         }
     }
 
@@ -105,12 +107,12 @@ class subscriber implements EventSubscriber
     private function on_update(dbobject $entity, EntityManagerInterface $em)
     {
         if ($entity instanceof metadata) {
-            $deleted = $entity->{metadata::DELETED_FIELD};
             $cs = $em->getUnitOfWork()->getEntityChangeSet($entity);
             // We only need to update repligard if we're coming from create (revision 0)
             // or if we delete/undelete
             if (array_key_exists('metadata_deleted', $cs) || $entity->metadata_revision == 0)  {
-                $this->repligard_updates[$entity] = $deleted ? self::ACTION_DELETE : self::ACTION_UPDATE;
+                $action = $entity->{metadata::DELETED_FIELD} ? self::ACTION_DELETE : self::ACTION_UPDATE;
+                $this->repligard_updates[$entity] = [$action, $entity->guid];
             }
 
             $cm = $em->getClassMetadata(get_class($entity));
@@ -124,11 +126,27 @@ class subscriber implements EventSubscriber
         }
     }
 
-    private function on_remove(dbobject $entity)
+    private function on_remove(dbobject $entity, EntityManagerInterface $em)
     {
-        if (!($entity instanceof repligard)) {
-            $this->repligard_updates[$entity] = self::ACTION_PURGE;
+        if ($entity instanceof repligard) {
+            return;
         }
+        // Load an uninitialized proxy while its row is still there
+        $uow = $em->getUnitOfWork();
+        if ($uow->isUninitializedObject($entity)) {
+            $filters = $em->getFilters();
+            if ($was_enabled = $filters->isEnabled('softdelete')) {
+                $filters->disable('softdelete');
+            }
+            try {
+                $uow->initializeObject($entity);
+            } finally {
+                if ($was_enabled) {
+                    $filters->enable('softdelete');
+                }
+            }
+        }
+        $this->repligard_updates[$entity] = [self::ACTION_PURGE, $entity->guid];
     }
 
     /**
@@ -137,24 +155,23 @@ class subscriber implements EventSubscriber
      */
     public function postUpdate(LifecycleEventArgs $args)
     {
-        $this->process_repligard_updates($args->getObject(), $args->getObjectManager());
+        $this->process_repligard($args->getObject(), $args->getObjectManager());
     }
 
     public function postRemove(LifecycleEventArgs $args)
     {
-        $this->process_repligard_updates($args->getObject(), $args->getObjectManager());
+        $this->process_repligard($args->getObject(), $args->getObjectManager());
     }
 
-    private function process_repligard_updates(dbobject $entity, EntityManagerInterface $em)
+    private function process_repligard(dbobject $entity, EntityManagerInterface $em)
     {
-        if (!isset($this->repligard_updates[$entity])) {
-            return;
-        }
-        $action = $this->repligard_updates[$entity];
-        unset($this->repligard_updates[$entity]);
+        if (isset($this->repligard_updates[$entity])) {
+            [$action, $guid] = $this->repligard_updates[$entity];
+            unset($this->repligard_updates[$entity]);
 
-        self::update_repligard($em, [$entity->guid], $action);
-        self::sync_repligard_em($em, [$entity->guid], $action);
+            self::update_repligard($em, [$guid], $action);
+            self::sync_repligard_em($em, [$guid], $action);
+        }
     }
 
     /**

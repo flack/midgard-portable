@@ -12,6 +12,7 @@ use midgard\portable\api\dbobject;
 use midgard\portable\api\mgdobject;
 use midgard\portable\storage\interfaces\metadata;
 use midgard\portable\storage\connection;
+use PHPUnit\Framework\Attributes\TestWith;
 
 class midgard_repligardTest extends testcase
 {
@@ -117,5 +118,28 @@ class midgard_repligardTest extends testcase
         $this->assertFalse(property_exists($repligard_entry, 'metadata'));
         $this->assertEquals(subscriber::ACTION_PURGE, $repligard_entry->object_action);
         $this->assertEquals('midgard_topic', $repligard_entry->typename);
+    }
+
+    #[TestWith([false])]
+    #[TestWith([true])]
+    public function test_doctrine_remove_proxy(bool $deleted)
+    {
+        $topic = $this->make_object('midgard_topic');
+        $this->assert_api('create', $topic);
+        if ($deleted) {
+            $this->assert_api('delete', $topic);
+        }
+
+        $proxy = self::$em->getReference(get_class($topic), $topic->id);
+        $this->assertTrue(self::$em->getUnitOfWork()->isUninitializedObject($proxy));
+        self::$em->remove($proxy);
+        self::$em->flush();
+        self::$em->clear();
+
+        $count = self::$em->getConnection()->fetchOne('SELECT COUNT(*) FROM topic WHERE id = ?', [$topic->id]);
+        $this->assertEquals(0, $count);
+        $repligard_entry = self::$em->getRepository(connection::get_fqcn('midgard_repligard'))->findOneBy(['guid' => $topic->guid]);
+        $this->assertEquals(subscriber::ACTION_PURGE, $repligard_entry->object_action);
+        $this->assertTrue(self::$em->getFilters()->isEnabled('softdelete'));
     }
 }
