@@ -23,6 +23,7 @@ use Monolog\Processor\IntrospectionProcessor;
 use midgard_connection;
 use midgard\portable\storage\filter\softdelete;
 use midgard\portable\storage\manager\factory as manager_factory;
+use midgard\portable\storage\manager\schemalistener;
 use midgard\portable\mapping\factory;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\ORMSetup;
@@ -216,6 +217,7 @@ class connection
         $em = new EntityManager($connection, $config, new EventManager);
         $em->getFilters()->enable('softdelete');
         $em->getEventManager()->addEventSubscriber(new subscriber);
+        $em->getEventManager()->addEventSubscriber(new schemalistener);
 
         Type::overrideType(Types::DATETIME_MUTABLE, datetime::class);
         Type::overrideType(Types::DATE_MUTABLE, date::class);

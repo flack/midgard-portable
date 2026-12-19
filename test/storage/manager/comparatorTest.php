@@ -25,11 +25,13 @@ class comparatorTest extends TestCase
         return new comparator(new MySQL80Platform, $this->createStub(CollationMetadataProvider::class));
     }
 
-    private static function make_table(string $charset, ?int $length, string $engine = 'MyISAM', bool $unique = false) : Table
+    private static function make_table(?string $charset, ?int $length, string $engine = 'MyISAM', bool $unique = false) : Table
     {
         $table = new Table('grp');
         $table->addOption('engine', $engine);
-        $table->addOption('charset', $charset);
+        if ($charset !== null) {
+            $table->addOption('charset', $charset);
+        }
         $table->addColumn('name', Types::STRING, ['length' => 255]);
         $options = $length === null ? [] : ['lengths' => [$length]];
         if ($unique) {
@@ -61,6 +63,27 @@ class comparatorTest extends TestCase
         $this->assertSame($expect_empty, $this->make_comparator()->compareTables($from, $to)->isEmpty());
         // the input table must not be modified
         $this->assertSame($from_length, $from->getIndex('grp_name_idx')->getOptions()['lengths'][0]);
+    }
+
+    public static function provider_limit_index_lengths() : array
+    {
+        return [
+            'utf8mb4 too long' => ['utf8mb4', null, 'MyISAM', false, null, 250],
+            'utf8mb3 fits' => ['utf8mb3', null, 'MyISAM', false, null, null],
+            'explicit length is kept' => ['utf8mb4', null, 'MyISAM', false, 100, 100],
+            'InnoDB' => ['utf8mb4', null, 'InnoDB', false, null, null],
+            'unique' => ['utf8mb4', null, 'MyISAM', true, null, null],
+            'default charset' => [null, 'utf8mb4', 'MyISAM', false, null, 250],
+            'table charset wins' => ['utf8mb3', 'utf8mb4', 'MyISAM', false, null, null],
+        ];
+    }
+
+    #[DataProvider('provider_limit_index_lengths')]
+    public function test_limit_index_lengths(?string $charset, ?string $default_charset, string $engine, bool $unique, ?int $length, ?int $expected)
+    {
+        $table = self::make_table($charset, $length, $engine, $unique);
+        comparator::limit_index_lengths($table, $default_charset);
+        $this->assertSame($expected, $table->getIndex('grp_name_idx')->getOptions()['lengths'][0] ?? null);
     }
 
     public function test_used_by_schema_manager()

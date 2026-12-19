@@ -7,7 +7,7 @@
 
 namespace midgard\portable\api;
 
-use midgard\portable\storage\subscriber;
+use midgard\portable\storage\synchronizer;
 
 /**
  * @property string $guid
@@ -18,5 +18,5 @@ class repligard extends dbobject
 {
     protected $typename = '';
 
-    protected $object_action = subscriber::ACTION_NONE;
+    protected $object_action = synchronizer\repligard::ACTION_NONE;
 }

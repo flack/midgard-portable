@@ -5,7 +5,7 @@
  * @license http://www.gnu.org/licenses/gpl.html GNU General Public License
  */
 
-use midgard\portable\storage\subscriber;
+use midgard\portable\storage\synchronizer\repligard;
 use midgard\portable\mgdschema\translator;
 use midgard\portable\api\error\exception;
 use midgard\portable\api\config;
@@ -15,11 +15,11 @@ use midgard\portable\api\metadata;
 use midgard\portable\api\blob;
 use midgard\portable\api\user;
 
-const MGD_OBJECT_ACTION_NONE = subscriber::ACTION_NONE;
-const MGD_OBJECT_ACTION_DELETE = subscriber::ACTION_DELETE;
-const MGD_OBJECT_ACTION_PURGE = subscriber::ACTION_PURGE;
-const MGD_OBJECT_ACTION_CREATE = subscriber::ACTION_CREATE;
-const MGD_OBJECT_ACTION_UPDATE = subscriber::ACTION_UPDATE;
+const MGD_OBJECT_ACTION_NONE = repligard::ACTION_NONE;
+const MGD_OBJECT_ACTION_DELETE = repligard::ACTION_DELETE;
+const MGD_OBJECT_ACTION_PURGE = repligard::ACTION_PURGE;
+const MGD_OBJECT_ACTION_CREATE = repligard::ACTION_CREATE;
+const MGD_OBJECT_ACTION_UPDATE = repligard::ACTION_UPDATE;
 
 const MIDGARD_USER_TYPE_NONE = user::TYPE_NONE;
 const MIDGARD_USER_TYPE_USER = user::TYPE_USER;

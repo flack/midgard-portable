@@ -11,6 +11,7 @@ use midgard\portable\query;
 use midgard\portable\api\blob;
 use midgard\portable\api\error\exception;
 use midgard\portable\storage\interfaces\metadata;
+use midgard\portable\storage\synchronizer\repligard;
 use Doctrine\ORM\QueryBuilder;
 
 /**
@@ -73,7 +74,7 @@ class collection extends query
                 ->setParameter('revisor', $user->person);
         }
 
-        return $this->run_batch($query, subscriber::ACTION_DELETE);
+        return $this->run_batch($query, repligard::ACTION_DELETE);
     }
 
     /**
@@ -87,7 +88,7 @@ class collection extends query
         $query = $this->qb->getEntityManager()->createQueryBuilder()
             ->delete($this->classname, 'c');
 
-        return $this->run_batch($query, subscriber::ACTION_PURGE, $delete_blobs);
+        return $this->run_batch($query, repligard::ACTION_PURGE, $delete_blobs);
     }
 
     /**
@@ -119,7 +120,7 @@ class collection extends query
             $count = $em->getConnection()->transactional(function () use ($em, $batch, $guids, $action) : int {
                 $count = $this->run_query($batch->execute(...));
 
-                subscriber::update_repligard($em, $guids, $action);
+                repligard::update_db($em, $guids, $action);
 
                 return $count;
             });
@@ -129,7 +130,7 @@ class collection extends query
         }
 
         // after the commit, so that a rollback doesn't leave them out of sync
-        subscriber::sync_repligard_em($em, $guids, $action);
+        repligard::sync_em($em, $guids, $action);
         $uow = $em->getUnitOfWork();
         $rootname = $em->getClassMetadata($this->classname)->rootEntityName;
         foreach (array_column($items, 'id') as $id) {

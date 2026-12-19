@@ -10,7 +10,7 @@ use midgard\portable\api\attachment;
 use midgard\portable\storage\connection;
 use \midgard_datetime as midgard_datetime;
 use \SimpleXMLElement as SimpleXMLElement;
-use midgard\portable\storage\subscriber;
+use midgard\portable\storage\synchronizer\repligard;
 use midgard\portable\storage\interfaces\metadata;
 use Doctrine\Persistence\Mapping\ClassMetadata;
 use midgard\portable\api\error\exception;
@@ -44,7 +44,7 @@ class midgard_replicator
             ->getQuery()
             ->getSingleResult();
 
-        if ($result['object_action'] === subscriber::ACTION_PURGE) {
+        if ($result['object_action'] === repligard::ACTION_PURGE) {
             exception::object_purged();
             return false;
         }
@@ -361,10 +361,10 @@ class midgard_replicator
         $action = (empty($result)) ? 0 : (int) $result[0]['object_action'];
 
         return match ($action) {
-            subscriber::ACTION_CREATE => 'created',
-            subscriber::ACTION_UPDATE => 'updated',
-            subscriber::ACTION_DELETE => 'deleted',
-            subscriber::ACTION_PURGE => 'purged',
+            repligard::ACTION_CREATE => 'created',
+            repligard::ACTION_UPDATE => 'updated',
+            repligard::ACTION_DELETE => 'deleted',
+            repligard::ACTION_PURGE => 'purged',
             default => 'none',
         };
     }

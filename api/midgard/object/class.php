@@ -6,7 +6,7 @@
  */
 
 use midgard\portable\storage\connection;
-use midgard\portable\storage\subscriber;
+use midgard\portable\storage\synchronizer\repligard;
 use midgard\portable\api\error\exception;
 use midgard\portable\storage\objectmanager;
 use midgard\portable\storage\interfaces\metadata;
@@ -28,10 +28,10 @@ class midgard_object_class
             throw exception::not_exists();
         }
 
-        if ($result["object_action"] == subscriber::ACTION_PURGE) {
+        if ($result["object_action"] == repligard::ACTION_PURGE) {
             throw exception::object_purged();
         }
-        if (!$include_deleted && $result["object_action"] == subscriber::ACTION_DELETE) {
+        if (!$include_deleted && $result["object_action"] == repligard::ACTION_DELETE) {
             throw exception::object_deleted();
         }
         if ($include_deleted && !self::has_metadata($result["typename"])) {

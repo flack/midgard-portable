@@ -7,7 +7,7 @@
 
 namespace midgard\portable\test;
 
-use midgard\portable\storage\subscriber;
+use midgard\portable\storage\synchronizer\repligard;
 use midgard\portable\api\dbobject;
 use midgard\portable\api\mgdobject;
 use midgard\portable\storage\interfaces\metadata;
@@ -47,7 +47,7 @@ class midgard_repligardTest extends testcase
         $repligard_entry = self::$em->getRepository(connection::get_fqcn('midgard_repligard'))->findOneBy(['guid' => $topic->guid]);
         $this->assertInstanceOf(connection::get_fqcn('midgard_repligard'), $repligard_entry);
         $this->assertFalse(property_exists($repligard_entry, 'metadata'));
-        $this->assertEquals(subscriber::ACTION_CREATE, $repligard_entry->object_action);
+        $this->assertEquals(repligard::ACTION_CREATE, $repligard_entry->object_action);
         $this->assertEquals('midgard_topic', $repligard_entry->typename);
     }
 
@@ -64,7 +64,7 @@ class midgard_repligardTest extends testcase
         $repligard_entry = self::$em->getRepository(connection::get_fqcn('midgard_repligard'))->findOneBy(['guid' => $topic->guid]);
         $this->assertInstanceOf(connection::get_fqcn('midgard_repligard'), $repligard_entry);
         $this->assertFalse(property_exists($repligard_entry, 'metadata'));
-        $this->assertEquals(subscriber::ACTION_UPDATE, $repligard_entry->object_action);
+        $this->assertEquals(repligard::ACTION_UPDATE, $repligard_entry->object_action);
         $this->assertEquals('midgard_topic', $repligard_entry->typename);
     }
 
@@ -74,18 +74,18 @@ class midgard_repligardTest extends testcase
         $topic->create();
 
         $repligard_entry = self::$em->getRepository(connection::get_fqcn('midgard_repligard'))->findOneBy(['guid' => $topic->guid]);
-        $this->assertEquals(subscriber::ACTION_CREATE, $repligard_entry->object_action);
+        $this->assertEquals(repligard::ACTION_CREATE, $repligard_entry->object_action);
 
         $topic->name = __FUNCTION__;
         $topic->update();
-        $this->assertEquals(subscriber::ACTION_UPDATE, $repligard_entry->object_action);
+        $this->assertEquals(repligard::ACTION_UPDATE, $repligard_entry->object_action);
 
         $topic->delete();
-        $this->assertEquals(subscriber::ACTION_DELETE, $repligard_entry->object_action);
+        $this->assertEquals(repligard::ACTION_DELETE, $repligard_entry->object_action);
 
         // original data must match too, otherwise the next flush would write a stale value
         $original = self::$em->getUnitOfWork()->getOriginalEntityData($repligard_entry);
-        $this->assertSame(subscriber::ACTION_DELETE, $original['object_action']);
+        $this->assertSame(repligard::ACTION_DELETE, $original['object_action']);
     }
 
     public function test_delete()
@@ -100,7 +100,7 @@ class midgard_repligardTest extends testcase
         $repligard_entry = self::$em->getRepository(connection::get_fqcn('midgard_repligard'))->findOneBy(['guid' => $topic->guid]);
         $this->assertInstanceOf(connection::get_fqcn('midgard_repligard'), $repligard_entry);
         $this->assertFalse(property_exists($repligard_entry, 'metadata'));
-        $this->assertEquals(subscriber::ACTION_DELETE, $repligard_entry->object_action);
+        $this->assertEquals(repligard::ACTION_DELETE, $repligard_entry->object_action);
         $this->assertEquals('midgard_topic', $repligard_entry->typename);
     }
 
@@ -116,7 +116,7 @@ class midgard_repligardTest extends testcase
         $repligard_entry = self::$em->getRepository(connection::get_fqcn('midgard_repligard'))->findOneBy(['guid' => $topic->guid]);
         $this->assertInstanceOf(connection::get_fqcn('midgard_repligard'), $repligard_entry);
         $this->assertFalse(property_exists($repligard_entry, 'metadata'));
-        $this->assertEquals(subscriber::ACTION_PURGE, $repligard_entry->object_action);
+        $this->assertEquals(repligard::ACTION_PURGE, $repligard_entry->object_action);
         $this->assertEquals('midgard_topic', $repligard_entry->typename);
     }
 
@@ -139,7 +139,7 @@ class midgard_repligardTest extends testcase
         $count = self::$em->getConnection()->fetchOne('SELECT COUNT(*) FROM topic WHERE id = ?', [$topic->id]);
         $this->assertEquals(0, $count);
         $repligard_entry = self::$em->getRepository(connection::get_fqcn('midgard_repligard'))->findOneBy(['guid' => $topic->guid]);
-        $this->assertEquals(subscriber::ACTION_PURGE, $repligard_entry->object_action);
+        $this->assertEquals(repligard::ACTION_PURGE, $repligard_entry->object_action);
         $this->assertTrue(self::$em->getFilters()->isEnabled('softdelete'));
     }
 }

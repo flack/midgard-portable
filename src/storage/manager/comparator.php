@@ -47,6 +47,22 @@ class comparator extends MySQLComparator
     }
 
     /**
+     * Explicitly use the prefix length MySQL would pick for overlong MyISAM indexes in non-strict mode,
+     * since in strict mode, it refuses to create them
+     *
+     * @see get_truncated_length()
+     */
+    public static function limit_index_lengths(Table $table, ?string $default_charset = null)
+    {
+        foreach ($table->getIndexes() as $index) {
+            if (   empty($index->getOptions()['lengths'][0])
+                && $length = self::get_truncated_length($table, $index, $default_charset)) {
+                self::set_index_length($table, $index, $length);
+            }
+        }
+    }
+
+    /**
      * MyISAM keys are limited to 1000 bytes, so e.g. a non-unique index on a utf8mb4 varchar(255) is too long.
      * In strict mode, MySQL refuses to create it, otherwise it silently creates a prefix index.
      *
