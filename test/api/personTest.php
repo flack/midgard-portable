@@ -101,6 +101,124 @@ class personTest extends testcase
         $this->assertNull($this->load_user($user->guid));
     }
 
+    public function test_doctrine_delete_deactivates_users()
+    {
+        $person = $this->make_object('midgard_person');
+        $this->assert_api('create', $person);
+        $user = $this->make_user($person, __FUNCTION__);
+
+        $managed = self::$em->find(get_class($person), $person->id);
+        self::$em->getClassMetadata(get_class($person))->setFieldValue($managed, 'metadata_deleted', true);
+        self::$em->flush();
+
+        $this->assertFalse($this->is_active($user->guid));
+    }
+
+    public function test_doctrine_remove_deletes_users()
+    {
+        $person = $this->make_object('midgard_person');
+        $this->assert_api('create', $person);
+        $user = $this->make_user($person, __FUNCTION__);
+
+        self::$em->remove(self::$em->find(get_class($person), $person->id));
+        self::$em->flush();
+
+        $this->assertNull($this->is_active($user->guid));
+        $action = self::$em->getConnection()->fetchOne('SELECT object_action FROM repligard WHERE guid = ?', [$user->guid]);
+        $this->assertEquals(MGD_OBJECT_ACTION_PURGE, $action);
+    }
+
+    public function test_delete_updates_managed_user()
+    {
+        $person = $this->make_object('midgard_person');
+        $this->assert_api('create', $person);
+        $user = $this->make_user($person, __FUNCTION__);
+        $managed = self::$em->find(get_class($user), $user->id);
+        $this->assertTrue($managed->active);
+
+        $this->assert_api('delete', $person);
+        $this->assertFalse($managed->active);
+
+        // a later flush of the managed instance doesn't reactivate the account
+        $managed->login = __FUNCTION__ . '_changed';
+        self::$em->flush();
+        self::$em->detach($managed);
+        $this->assertFalse($this->is_active($user->guid));
+    }
+
+    public function test_purge_detaches_managed_user()
+    {
+        $person = $this->make_object('midgard_person');
+        $this->assert_api('create', $person);
+        $user = $this->make_user($person, __FUNCTION__);
+        $managed = self::$em->find(get_class($user), $user->id);
+        $repligard = self::$em->find(connection::get_fqcn('midgard_repligard'), $user->guid);
+
+        $this->assert_api('purge', $person);
+        $this->assertFalse(self::$em->contains($managed));
+        $this->assertEquals(MGD_OBJECT_ACTION_PURGE, $repligard->object_action);
+        self::$em->detach($repligard);
+    }
+
+    public function test_delete_rollback_keeps_users()
+    {
+        $person = $this->make_object('midgard_person');
+        $this->assert_api('create', $person);
+        $user = $this->make_user($person, __FUNCTION__);
+        $managed = self::$em->find(get_class($user), $user->id);
+
+        // a failed flush closes its EntityManager, so use a second one on the same connection.
+        // It shares the event manager, and with it the subscriber
+        $evm = self::$em->getEventManager();
+        $em = new \Doctrine\ORM\EntityManager(self::$em->getConnection(), self::$em->getConfiguration(), $evm);
+        // registered after the subscriber, so it runs after the accounts were deactivated
+        $failing = new class {
+            public function postUpdate()
+            {
+                throw new \RuntimeException('postUpdate failed');
+            }
+        };
+        $evm->addEventListener([\Doctrine\ORM\Events::postUpdate], $failing);
+        try {
+            // only instances of the flushing EntityManager are synced
+            $failed_managed = $em->find(get_class($user), $user->id);
+            $copy = $em->find(get_class($person), $person->id);
+            $em->getClassMetadata(get_class($person))->setFieldValue($copy, 'metadata_deleted', true);
+            try {
+                $em->flush();
+                $this->fail('flush should have failed');
+            } catch (\RuntimeException $e) {
+                $this->assertSame('postUpdate failed', $e->getMessage());
+            }
+        } finally {
+            $evm->removeEventListener([\Doctrine\ORM\Events::postUpdate], $failing);
+        }
+
+        $this->assertTrue($failed_managed->active, 'managed instances are only synced after the commit');
+
+        $table = self::$em->getConnection()->createSchemaManager()->introspectTable('midgard_user');
+        if (   $table->hasOption('engine')
+            && in_array($table->getOption('engine'), ['MyISAM', 'Aria'], true)) {
+            $this->markTestSkipped('no transactions, so nothing is rolled back');
+        }
+        $this->assertTrue($this->is_active($user->guid), 'the deactivation was rolled back');
+
+        // the next flush doesn't apply the failed flush's changes to managed instances
+        $other = $this->make_object('midgard_person');
+        $this->assert_api('create', $other);
+        $this->assertTrue($managed->active);
+        self::$em->detach($managed);
+    }
+
+    /**
+     * @return ?bool null if the account doesn't exist
+     */
+    private function is_active(string $guid) : ?bool
+    {
+        $active = self::$em->getConnection()->fetchOne('SELECT active FROM midgard_user WHERE guid = ?', [$guid]);
+        return $active === false ? null : (bool) $active;
+    }
+
     private function make_user($person, string $login)
     {
         $user = $this->make_object('midgard_user');

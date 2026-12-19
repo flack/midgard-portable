@@ -28,11 +28,14 @@ class subscriber implements EventSubscriber
 
     private synchronizer\blob $blob;
 
+    private synchronizer\user $user;
+
     public function __construct()
     {
         $this->repligard = new synchronizer\repligard;
         $this->metadata = new synchronizer\metadata;
         $this->blob = new synchronizer\blob;
+        $this->user = new synchronizer\user;
     }
 
     public function onFlush(OnFlushEventArgs $args)
@@ -40,6 +43,7 @@ class subscriber implements EventSubscriber
         $em = $args->getObjectManager();
         $uow = $em->getUnitOfWork();
         $this->blob->reset();
+        $this->user->reset();
 
         foreach ($uow->getScheduledEntityInsertions() as $entity) {
             $this->on_create($entity, $em);
@@ -72,8 +76,10 @@ class subscriber implements EventSubscriber
     private function on_update(dbobject $entity, EntityManagerInterface $em)
     {
         if ($entity instanceof metadata) {
+            $changeset = $em->getUnitOfWork()->getEntityChangeSet($entity);
             // before the revision is incremented
-            $this->repligard->track_update($entity, $em->getUnitOfWork()->getEntityChangeSet($entity));
+            $this->repligard->track_update($entity, $changeset);
+            $this->user->track_update($entity, $changeset);
             $this->metadata->apply_update($entity, $em);
         }
     }
@@ -100,21 +106,25 @@ class subscriber implements EventSubscriber
         }
         $this->repligard->track_remove($entity);
         $this->blob->track_remove($entity);
+        $this->user->track_remove($entity);
     }
 
     public function postFlush(PostFlushEventArgs $args)
     {
         $this->blob->purge_pending();
+        $this->user->sync_em($args->getObjectManager());
     }
 
     public function postUpdate(LifecycleEventArgs $args)
     {
         $this->repligard->write_pending($args->getObject(), $args->getObjectManager());
+        $this->user->write_pending($args->getObject(), $args->getObjectManager());
     }
 
     public function postRemove(LifecycleEventArgs $args)
     {
         $this->repligard->write_pending($args->getObject(), $args->getObjectManager());
+        $this->user->write_pending($args->getObject(), $args->getObjectManager());
     }
 
     public function getSubscribedEvents()
