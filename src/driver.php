@@ -10,6 +10,7 @@ namespace midgard\portable;
 use midgard\portable\mgdschema\manager;
 use midgard\portable\mgdschema\translator;
 use midgard\portable\mgdschema\property;
+use midgard\portable\mgdschema\exception;
 use Doctrine\Persistence\Mapping\Driver\MappingDriver as driver_interface;
 use Doctrine\Persistence\Mapping\ClassMetadata;
 use Doctrine\ORM\Mapping\MappingException;
@@ -261,6 +262,6 @@ class driver implements driver_interface
             ];
         }
 
-        throw new \Exception($property->get_parent()->name . ': ' . $property->name . ' ' . $property->dbtype . ' not implemented yet');
+        throw new exception($property->get_parent()->name . ': ' . $property->name . ' ' . $property->dbtype . ' not implemented yet');
     }
 }

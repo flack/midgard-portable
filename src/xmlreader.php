@@ -10,6 +10,7 @@ namespace midgard\portable;
 use midgard\portable\mgdschema\property;
 use midgard\portable\mgdschema\type;
 use midgard\portable\mgdschema\mixin;
+use midgard\portable\mgdschema\exception;
 use SimpleXMLElement;
 
 /**
@@ -33,7 +34,7 @@ class xmlreader
         foreach ($nodes as $node) {
             $type = $this->parse_type($node);
             if (empty($type->table)) {
-                throw new \LogicException('"table" attribute is missing in ' . $type->name . ' (' . $filename . ')');
+                throw new exception('"table" attribute is missing in ' . $type->name . ' (' . $filename . ')');
             }
             $types[$type->name] = $type;
         }
@@ -48,7 +49,7 @@ class xmlreader
             $name = (string) $property['name'];
             if (   in_array($name, ['guid', 'metadata'], true)
                 && $type->name !== 'midgard_repligard') {
-                throw new \LogicException('Property name "' . $name . '" is reserved in ' . $type->name);
+                throw new exception('Property name "' . $name . '" is reserved in ' . $type->name);
             }
             $this->add_property($type, $property);
         }

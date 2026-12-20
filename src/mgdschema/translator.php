@@ -40,7 +40,7 @@ class translator
     public static function to_phptype(string $typeattribute) : string
     {
         if (!isset(self::$typemap[$typeattribute])) {
-            throw new \Exception('unknown type ' . $typeattribute);
+            throw new exception('unknown type ' . $typeattribute);
         }
         return match ($typeattribute) {
             'unsigned integer' => 'integer',
@@ -53,7 +53,7 @@ class translator
     public static function to_constant(string $typeattribute) : int
     {
         if (!isset(self::$typemap[$typeattribute])) {
-            throw new \Exception('unknown type ' . $typeattribute);
+            throw new exception('unknown type ' . $typeattribute);
         }
         return self::$typemap[$typeattribute];
     }

@@ -7,6 +7,7 @@
 
 namespace midgard\portable\test\schema;
 
+use midgard\portable\mgdschema\exception;
 use midgard\portable\mgdschema\manager;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -56,7 +57,7 @@ class managerTest extends TestCase
             . '</type></Schema>');
         $manager = new manager([self::DIR], 'test');
 
-        $this->expectException(\LogicException::class);
+        $this->expectException(exception::class);
         $this->expectExceptionMessage('Property name "' . $name . '" is reserved in project');
         $manager->get_types();
     }
@@ -83,7 +84,7 @@ class managerTest extends TestCase
             . '</type></Schema>');
         $manager = new manager([self::DIR], 'test');
 
-        $this->expectException(\LogicException::class);
+        $this->expectException(exception::class);
         $this->expectExceptionMessage('Property "' . $name . '" is defined more than once in project');
         $manager->get_types();
     }

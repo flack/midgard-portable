@@ -69,7 +69,7 @@ class manager
             return $property->link['target'];
         }
         if (!isset($this->merged_types[$property->link['target']])) {
-            throw new \Exception('Link to unknown class ' . $property->link['target']);
+            throw new exception('Link to unknown class ' . $property->link['target']);
         }
         return $this->merged_types[$property->link['target']];
     }
@@ -172,7 +172,7 @@ class manager
             }
         }
         if (empty($root_type)) {
-            throw new \Exception('could not determine root type of merged group');
+            throw new \LogicException('could not determine root type of merged group');
         }
 
         foreach ($types as $type) {

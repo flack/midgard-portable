@@ -68,7 +68,7 @@ class type
             $this->mixins[$name] = $property;
         } else {
             if ($this->has_property($name)) {
-                throw new \LogicException('Property "' . $name . '" is defined more than once in ' . $this->name);
+                throw new exception('Property "' . $name . '" is defined more than once in ' . $this->name);
             }
             if ($property->parentfield) {
                 $this->parentfield = $property->name;
