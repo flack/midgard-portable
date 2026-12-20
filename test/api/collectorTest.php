@@ -151,6 +151,23 @@ class midgard_collectorTest extends testcase
         }
     }
 
+    public function test_add_value_property_metadata_dql_keyword()
+    {
+        $topic = $this->make_object('midgard_topic');
+        $topic->name = __FUNCTION__;
+        $topic->up = self::$_topic->id;
+        $topic->metadata->hidden = true;
+        $topic->create();
+
+        // "hidden" is a DQL keyword, so it can't be used as an alias
+        $mc = new \midgard_collector(connection::get_fqcn('midgard_topic'), 'id', $topic->id);
+        $this->assertTrue($mc->add_value_property('metadata.hidden'));
+        $this->assertTrue($mc->add_value_property('up'));
+        $this->assertTrue($mc->execute());
+
+        $this->assertSame(['up' => self::$_topic->id, 'hidden' => true], $mc->get($topic->guid));
+    }
+
     public function test_add_value_property_twice()
     {
         $classname = connection::get_fqcn('midgard_topic');

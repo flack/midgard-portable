@@ -21,6 +21,11 @@ class midgard_collector extends midgard_query_builder
 
     private array $value_properties = [];
 
+    /**
+     * Per-column conversions, determined from the first result row
+     */
+    private ?array $columns = null;
+
     public function __construct(string $class, ?string $field = null, $value = null)
     {
         parent::__construct($class);
@@ -108,25 +113,35 @@ class midgard_collector extends midgard_query_builder
             }
         }
         $this->qb->select(implode(", ", $properties));
+        $this->columns = null;
 
         return parent::prepare_query()->setHydrationMode(ORMQuery::HYDRATE_ARRAY);
     }
 
     protected function convert_result(int $i, mixed $result) : array
     {
-        $cm = connection::get_em()->getClassMetadata($this->classname);
-        foreach ($result as $key => &$value) {
-            // for metadata fields remove the "metadata_" prefix
-            if (str_contains($key, "metadata_")) {
-                $result[str_replace("metadata_", "", $key)] = $value;
-                unset($result[$key]);
+        if ($this->columns === null) {
+            $cm = connection::get_em()->getClassMetadata($this->classname);
+            $this->columns = ['assoc' => [], 'renamed' => []];
+            foreach (array_keys($result) as $key) {
+                if ($cm->hasAssociation($key)) {
+                    $this->columns['assoc'][] = $key;
+                }
+                if (str_contains($key, "metadata_")) {
+                    $this->columns['renamed'][$key] = str_replace("metadata_", "", $key);
+                }
             }
-            // IDENTITY() results are typed as string by Doctrine. Most PDO drivers return
-            // ints natively since PHP 8.1, but just to be safe...
-            // @todo check this again if we ever get to orm 3+
-            if ($cm->hasAssociation($key)) {
-                $value = (int) $value;
-            }
+        }
+        // IDENTITY() results are typed as string by Doctrine. Most PDO drivers return
+        // ints natively since PHP 8.1, but just to be safe...
+        // @todo check this again if we ever get to orm 3+
+        foreach ($this->columns['assoc'] as $key) {
+            $result[$key] = (int) $result[$key];
+        }
+        // for metadata fields remove the "metadata_" prefix
+        foreach ($this->columns['renamed'] as $key => $name) {
+            $result[$name] = $result[$key];
+            unset($result[$key]);
         }
         $key = $result[$this->key_property];
         if (!isset($this->value_properties[$this->key_property])) {
