@@ -9,6 +9,7 @@ namespace midgard\portable\test;
 
 use midgard\portable\driver;
 use midgard\portable\classgenerator;
+use midgard\portable\mgdschema\exception;
 use midgard\portable\mgdschema\property;
 use midgard\portable\mgdschema\type;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -62,43 +63,25 @@ class driverTest extends testcase
         $this->assertArrayNotHasKey('default', $mappings['id']['options']);
     }
 
-    public function test_load_nonportable_dbtypes()
-    {
-        $ns = uniqid(__CLASS__ . '\\' . __FUNCTION__);
-        $d = sys_get_temp_dir();
-        $driver = new driver([TESTDIR . '__files/'], $d, $ns);
-        $metadata = new classmetadata($ns . '\\nonportable_dbtype');
-        $driver->loadMetadataForClass($ns . '\\nonportable_dbtype', $metadata);
-
-        $this->assertArrayHasKey('info', $metadata->fieldMappings);
-        $this->assertArrayHasKey('password', $metadata->fieldMappings);
-
-        $mapping = $metadata->fieldMappings['password'];
-        $this->assertEquals("BINARY", $mapping["options"]["comment"]);
-
-        $mapping = $metadata->fieldMappings['info'];
-        $this->assertEquals("set('auth')", $mapping["options"]["comment"]);
-    }
-
-    #[DataProvider('provider_set_notation')]
-    public function test_set_notation(string $dbtype, string $expected)
+    #[DataProvider('provider_unsupported_dbtypes')]
+    public function test_unsupported_dbtypes(string $dbtype)
     {
         $type = new type(new \SimpleXMLElement('<type name="test" table="test"/>'));
         $property = new property($type, 'test', 'string');
         $property->set('dbtype', $dbtype);
 
         $driver = new driver([], sys_get_temp_dir(), uniqid(__CLASS__ . '\\' . __FUNCTION__));
-        $mapping = (new \ReflectionMethod($driver, 'parse_dbtype'))->invoke($driver, $property);
-        $this->assertSame($expected, $mapping['options']['comment']);
+        $this->expectException(exception::class);
+        (new \ReflectionMethod($driver, 'parse_dbtype'))->invoke($driver, $property);
     }
 
-    public static function provider_set_notation()
+    public static function provider_unsupported_dbtypes()
     {
         return [
-            ["set('a')", "set('a')"],
-            ["set('a','b')", "set('a','b')"],
-            ["set('a', 'b')", "set('a','b')"],
-            ["set ( 'a' , 'b c' ) ", "set('a','b c')"],
+            ["set('auth')"],
+            ["enum('a','b')"],
+            ['varchar(13) binary'],
+            ['varchar(13) collate utf8_bin'],
         ];
     }
 

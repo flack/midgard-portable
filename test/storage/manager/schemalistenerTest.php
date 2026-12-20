@@ -14,7 +14,6 @@ use PHPUnit\Framework\TestCase;
 use midgard\portable\test\testcase as mgdcase;
 use midgard_storage;
 use Doctrine\DBAL\Connection as dbal_connection;
-use Doctrine\DBAL\Exception\DriverException;
 use Doctrine\DBAL\Platforms\AbstractMySQLPlatform;
 use Doctrine\DBAL\Schema\Table;
 use Doctrine\ORM\Tools\SchemaTool;
@@ -95,14 +94,21 @@ class schemalistenerTest extends TestCase
     private function assert_definitions()
     {
         $info = $this->get_column('info');
-        $this->assertSame("set('auth')", $info['Type']);
+        $this->assertSame('varchar(255)', $info['Type']);
         $this->assertSame('NO', $info['Null']);
-        $this->assertSame('', $info['Default']);
 
         $password = $this->get_column('password');
         $this->assertSame('varchar(13)', $password['Type']);
-        $this->assertStringEndsWith('_bin', $password['Collation']);
+        $this->assertSame($this->get_table_collation(), $password['Collation']);
         $this->assertSame('NO', $password['Null']);
+    }
+
+    private function get_table_collation() : string
+    {
+        return $this->conn->fetchOne(
+            'SELECT TABLE_COLLATION FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?',
+            [self::TABLE]
+        );
     }
 
     public function test_create()
@@ -127,10 +133,6 @@ class schemalistenerTest extends TestCase
         $id = $this->insert(['info' => 'auth', 'password' => 'Test']);
         $row = $this->conn->fetchAssociative('SELECT info, password FROM ' . self::TABLE . ' WHERE id = ' . $id);
         $this->assertSame(['info' => 'auth', 'password' => 'Test'], $row);
-
-        $count = 'SELECT COUNT(*) FROM ' . self::TABLE . ' WHERE password = ?';
-        $this->assertEquals(1, $this->conn->fetchOne($count, ['Test']));
-        $this->assertEquals(0, $this->conn->fetchOne($count, ['test']), 'Column should be case sensitive');
     }
 
     /**
@@ -141,10 +143,13 @@ class schemalistenerTest extends TestCase
         $this->assertSame([], $this->get_pending_sql());
     }
 
-    public function test_update_existing()
+    /**
+     * Legacy Midgard databases contain SET and binary columns, which are converted to plain VARCHAR
+     */
+    public function test_update_legacy_set_and_binary()
     {
         $this->require_mysql();
-        $this->conn->executeStatement('ALTER TABLE ' . self::TABLE . " MODIFY info VARCHAR(255) DEFAULT '' NOT NULL, MODIFY password VARCHAR(13) NOT NULL");
+        $this->conn->executeStatement('ALTER TABLE ' . self::TABLE . " MODIFY info set('auth') DEFAULT '' NOT NULL, MODIFY password VARCHAR(13) BINARY NOT NULL");
         $id = $this->insert(['info' => 'auth', 'password' => 'Test']);
 
         $this->update();
@@ -152,63 +157,6 @@ class schemalistenerTest extends TestCase
         $this->assertSame([], $this->get_pending_sql());
         $row = $this->conn->fetchAssociative('SELECT info, password FROM ' . self::TABLE . ' WHERE id = ' . $id);
         $this->assertSame(['info' => 'auth', 'password' => 'Test'], $row);
-    }
-
-    /**
-     * Values that don't fit the set must not get lost
-     */
-    public function test_update_existing_invalid_data()
-    {
-        $this->require_mysql();
-        $this->conn->executeStatement('ALTER TABLE ' . self::TABLE . " MODIFY info VARCHAR(255) DEFAULT '' NOT NULL");
-        $id = $this->insert(['info' => 'something else', 'password' => '']);
-
-        try {
-            $this->update();
-            $this->fail('Exception expected');
-        } catch (DriverException $e) {
-            $this->assertStringContainsString('info', $e->getMessage());
-        }
-        $this->assertSame('something else', $this->conn->fetchOne('SELECT info FROM ' . self::TABLE . ' WHERE id = ' . $id));
-    }
-
-    public function test_update_changed_set()
-    {
-        $this->require_mysql();
-        $this->conn->executeStatement('ALTER TABLE ' . self::TABLE . " MODIFY info set('auth','other') DEFAULT '' NOT NULL COMMENT 'set(''auth'')'");
-        $this->update();
-        $this->assert_definitions();
-    }
-
-    /**
-     * The definition must be kept if the column is changed for some other reason
-     */
-    public function test_update_changed_length()
-    {
-        $this->require_mysql();
-        $this->conn->executeStatement('ALTER TABLE ' . self::TABLE . " MODIFY password VARCHAR(5) BINARY NOT NULL COMMENT 'BINARY'");
-        $this->update();
-        $this->assert_definitions();
-    }
-
-    public function test_update_lost_collation()
-    {
-        $this->require_mysql();
-        $this->conn->executeStatement('ALTER TABLE ' . self::TABLE . " MODIFY password VARCHAR(13) NOT NULL COMMENT 'BINARY'");
-        $this->update();
-        $this->assert_definitions();
-    }
-
-    /**
-     * Legacy databases have the collation, but not the comment
-     */
-    public function test_update_legacy_binary()
-    {
-        $this->require_mysql();
-        $this->conn->executeStatement('ALTER TABLE ' . self::TABLE . " MODIFY password VARCHAR(13) BINARY NOT NULL");
-        $this->update();
-        $this->assert_definitions();
-        $this->assertSame([], $this->get_pending_sql());
     }
 
     public function test_add_column()
@@ -226,7 +174,7 @@ class schemalistenerTest extends TestCase
         $this->require_mysql();
         $this->conn->executeStatement('ALTER TABLE ' . self::TABLE . ' CONVERT TO CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci');
         $this->update();
-        $this->assertSame('utf8mb4_bin', $this->get_column('password')['Collation']);
+        $this->assertSame('utf8mb4_unicode_ci', $this->get_column('password')['Collation']);
         $this->assertSame([], $this->get_pending_sql());
     }
 

@@ -10,39 +10,15 @@ namespace midgard\portable\storage\manager;
 use midgard\portable\storage\connection;
 use Doctrine\DBAL\Platforms\MySQL\CollationMetadataProvider\CachingCollationMetadataProvider;
 use Doctrine\DBAL\Platforms\MySQL\CollationMetadataProvider\ConnectionCollationMetadataProvider;
-use Doctrine\DBAL\Schema\Column;
 use Doctrine\DBAL\Schema\MySQLSchemaManager;
-use Doctrine\DBAL\Types\Type;
-use Doctrine\DBAL\Types\Types;
 
 /**
- * This class contains workarounds for reading existing Midgard databases
+ * Schema manager for MySQL/MariaDB: defaults for new tables
  *
  * @internal
  */
 class mysql extends MySQLSchemaManager
 {
-    /**
-     * ENUM/SET fields are converted to string for now (Like in the XML reader)
-     *
-     * {@inheritDoc}
-     */
-    protected function _getPortableTableColumnDefinition($tableColumn)
-    {
-        $column = array_change_key_case($tableColumn, CASE_LOWER);
-
-        if (in_array(strtok($column['type'], '()'), ['enum', 'set'])) {
-            return new Column($column['field'], Type::getType(Types::STRING), [
-                'length' => 255,
-                'default' => $column['default'] ?? null,
-                'notnull' => $column['null'] != 'YES',
-                'comment' => $column['type']
-            ]);
-        }
-
-        return parent::_getPortableTableColumnDefinition($tableColumn);
-    }
-
     /**
      * Unless configured explicitly (in the connection's defaultTableOptions), new tables use MyISAM
      * and the database's charset and collation, instead of DBAL's defaults (InnoDB, and a charset

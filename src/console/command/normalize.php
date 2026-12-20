@@ -166,9 +166,7 @@ class normalize extends Command
         $converted = 0;
         foreach (array_keys(self::get_charset_mismatches($this->conn, $cms)) as $table) {
             try {
-                foreach ($this->get_convert_sql($table, $charset) as $sql) {
-                    $this->conn->executeStatement($sql);
-                }
+                $this->conn->executeStatement('ALTER TABLE ' . $this->conn->quoteIdentifier($table) . ' CONVERT TO CHARACTER SET ' . $charset);
                 $converted++;
             } catch (\Exception $e) {
                 if (!$this->force) {
@@ -180,34 +178,5 @@ class normalize extends Command
         if ($converted > 0) {
             $output->writeln('Converted <info>' . $converted . '</info> tables to charset ' . $charset);
         }
-    }
-
-    /**
-     * CONVERT TO CHARACTER SET resets all column collations to the charset's default,
-     * and a MODIFY in the same ALTER TABLE doesn't prevent that. So binary columns
-     * get their _bin collation back in a separate statement
-     *
-     * @return string[]
-     */
-    private function get_convert_sql(string $table, string $charset) : array
-    {
-        $platform = $this->conn->getDatabasePlatform();
-        $quoted_table = $this->conn->quoteIdentifier($table);
-        $modify = [];
-        foreach ($this->conn->createSchemaManager()->introspectTable($table)->getColumns() as $column) {
-            $options = $column->getPlatformOptions();
-            if (   !str_ends_with($options['collation'] ?? '', '_bin')
-                // ENUM and SET are introspected as string (see storage\manager\mysql), so we can't redeclare them
-                || preg_match('/^(enum|set)\(/i', (string) $column->getComment())) {
-                continue;
-            }
-            $column->setPlatformOptions(['charset' => $charset, 'collation' => $charset . '_bin'] + $options);
-            $modify[] = 'MODIFY ' . $platform->getColumnDeclarationSQL($column->getQuotedName($platform), $column->toArray());
-        }
-        $sql = ['ALTER TABLE ' . $quoted_table . ' CONVERT TO CHARACTER SET ' . $charset];
-        if ($modify) {
-            $sql[] = 'ALTER TABLE ' . $quoted_table . ' ' . implode(', ', $modify);
-        }
-        return $sql;
     }
 }

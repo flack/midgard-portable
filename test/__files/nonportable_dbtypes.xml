@@ -5,10 +5,10 @@
         <property name="id" type="unsigned integer" primaryfield="id">
             <description>Local non-replication-safe database identifier</description>
         </property>
-        <property name="info"     type="string" dbtype="set('auth')">
+        <property name="info"     type="string">
             <description>Host information, including whether authentication is to be used</description>
         </property>
-        <property name="password" type="string" dbtype="varchar(13) binary" />
+        <property name="password" type="string" dbtype="varchar(13)" />
     </type>
 
 </Schema>

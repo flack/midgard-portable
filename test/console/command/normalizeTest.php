@@ -33,7 +33,6 @@ class normalizeTest extends testcase
         }
         $this->execute_sql(
             'ALTER TABLE grp CONVERT TO CHARACTER SET latin1',
-            "ALTER TABLE grp ADD bin_field VARCHAR(10) CHARACTER SET latin1 COLLATE latin1_bin NOT NULL DEFAULT 'x' COMMENT 'test'",
             'ALTER TABLE person CONVERT TO CHARACTER SET utf8mb3'
         );
 
@@ -48,11 +47,6 @@ class normalizeTest extends testcase
         foreach ($collations as $collation) {
             $this->assertStringStartsWith('utf8mb4_', $collation);
         }
-        $column = $conn->fetchAssociative(
-            "SELECT COLLATION_NAME, IS_NULLABLE, COLUMN_DEFAULT, COLUMN_COMMENT FROM information_schema.COLUMNS
-             WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'grp' AND COLUMN_NAME = 'bin_field'"
-        );
-        $this->assertSame(['COLLATION_NAME' => 'utf8mb4_bin', 'IS_NULLABLE' => 'NO', 'COLUMN_DEFAULT' => 'x', 'COLUMN_COMMENT' => 'test'], $column);
 
         $this->assertStringNotContainsString('charset', $this->run_schema());
         $this->assertStringNotContainsString('Converted', $this->run_normalize(['--charset' => true]));
