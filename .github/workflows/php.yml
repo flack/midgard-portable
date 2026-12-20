@@ -13,13 +13,16 @@ jobs:
 
     services:
       mysql:
-        image: mysql:latest
+        image: ${{ matrix.db == 'mariadb' && 'mariadb:latest' || 'mysql:latest' }}
         env:
           MYSQL_ALLOW_EMPTY_PASSWORD: true
           MYSQL_DATABASE: mp_test
+          MARIADB_ALLOW_EMPTY_ROOT_PASSWORD: true
+          MARIADB_DATABASE: mp_test
         ports:
           - 3306/tcp
-        options: --health-cmd="mysqladmin ping" --health-interval=5s --health-timeout=2s --health-retries=3
+        # recent MariaDB images have mariadb-admin, but no mysqladmin
+        options: --health-cmd="mysqladmin ping || mariadb-admin ping" --health-interval=5s --health-timeout=2s --health-retries=3
 
     env:
       extensions: intl,memcached,apcu,mysql
@@ -31,6 +34,8 @@ jobs:
         include:
           - php: '8.5'
             db: 'mysql-innodb'
+          - php: '8.5'
+            db: 'mariadb'
       fail-fast: false
 
     steps:
@@ -45,7 +50,7 @@ jobs:
         extensions: "${{ env.extensions }}"
 
     - name: Start MySQL service
-      if: "${{ startsWith(matrix.db, 'mysql') }}"
+      if: "${{ matrix.db != 'sqlite' }}"
       run: |
         mysql --host=localhost --port=${{ job.services.mysql.ports[3306] }} --protocol=TCP -u root -e 'create database IF NOT EXISTS mp_test;'
 
