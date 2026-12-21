@@ -9,7 +9,6 @@ namespace midgard\portable\api;
 
 /**
  * @property integer $id Local non-replication-safe database identifier
- * @property-read string $guid
  * @property string $firstname First name of the person
  * @property string $lastname Last name of the person
  */

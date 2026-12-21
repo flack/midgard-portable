@@ -10,6 +10,9 @@ use midgard\portable\storage\connection;
 use midgard_datetime;
 use midgard\portable\storage\type\datetime;
 
+/**
+ * @property-read string $guid
+ */
 abstract class dbobject
 {
     protected string $guid = '';

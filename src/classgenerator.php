@@ -222,14 +222,15 @@ class classgenerator
             $properties[$alias] = clone $properties[$target];
             $properties[$alias]->description = 'Alias for ' . $target;
         }
+        // guid is documented in the base classes (read-only in dbobject, writable in repligard)
+        unset($properties['guid']);
         foreach ($properties as $name => $property) {
             if (!str_starts_with($property->name, 'metadata_')) {
                 $line = translator::to_phptype($property->type) . ' $' . $name;
                 if ($property->description) {
                     $line .= ' ' . trim($property->description);
                 }
-                $tag = ($name === 'guid' && $this->get_base_class($type) !== 'base_repligard') ? '@property-read' : '@property';
-                $this->add_line(' * ' . $tag . ' ' . $line, true);
+                $this->add_line(' * @property ' . $line, true);
             }
         }
         foreach ($type->get_mixins() as $name => $mixin) {
