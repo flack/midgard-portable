@@ -9,6 +9,7 @@ namespace midgard\portable;
 
 use midgard\portable\storage\connection;
 use midgard\portable\api\error\exception;
+use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\ORM\Query as ORMQuery;
 use Doctrine\ORM\Query\Expr\Join;
 use Doctrine\ORM\QueryBuilder;
@@ -92,34 +93,24 @@ abstract class query
     public function add_constraint(string $name, string $operator, $value)
     {
         if ($operator === 'INTREE') {
-            $targetclass = $this->classname;
-            $fieldname = $name;
-
-            if (str_contains($name, '.')) {
-                $parsed = $this->parse_constraint_name($name);
-                $fieldname = $parsed['column'];
-                $targetclass = $parsed['targetclass'];
-            }
-
-            $cm = connection::get_em()->getClassMetadata($targetclass);
-            if (!$cm->hasAssociation($fieldname)) {
-                throw new exception('INTREE requires a link field');
-            }
-            $target = $cm->getAssociationTargetClass($fieldname);
-            $upfield = connection::get_em()->getClassMetadata($target)->midgard['upfield'];
-            if (empty($upfield)) {
-                throw new exception('INTREE requires a link to a type with an up field');
-            }
-
             $value = (array) $value;
             if (in_array(0, $value)) {
                 // everything in a tree will eventually lead back to root (i.e. zero), so
-                // get_child_ids would collect every id in the table, which is the same
+                // the tree would contain every row in the table, which is the same
                 // as not setting a constraint at all
                 return;
             }
-            $value = $this->get_tree_ids($target, $upfield, $value);
-            $operator = 'IN';
+            if ($value === []) {
+                // handled like IN [] below
+                $operator = 'IN';
+            } else {
+                // the tree is resolved in SQL when the query is executed
+                $parsed = $this->parse_constraint_name($name);
+                $this->parameters++;
+                $this->qb->setParameter($this->parameters, array_values($value), ArrayParameterType::INTEGER);
+                $this->get_current_group()->add('INTREE(' . $parsed['name'] . ', ?' . $this->parameters . ') = 1');
+                return;
+            }
         }
 
         if (in_array($operator, ['IN', 'NOT IN'], true)) {
@@ -384,32 +375,5 @@ abstract class query
         while (!empty($this->groupstack)) {
             $this->end_group();
         }
-    }
-
-    private function get_tree_ids(string $targetclass, string $fieldname, array $parent_values) : array
-    {
-        $found = array_fill_keys($parent_values, true);
-        $to_check = array_keys($found);
-
-        while (!empty($to_check)) {
-            $qb = connection::get_em()->createQueryBuilder();
-            $qb->from($targetclass, 'c')
-                ->where('c.' . $fieldname . ' IN (?0)')
-                ->setParameter(0, $to_check)
-                ->select("c.id");
-
-            $results = $this->run_query($qb->getQuery()->getScalarResult(...));
-
-            $to_check = [];
-            foreach ($results as $row) {
-                $id = current($row);
-                if (!isset($found[$id])) {
-                    $found[$id] = true;
-                    $to_check[] = $id;
-                }
-            }
-        }
-
-        return array_keys($found);
     }
 }

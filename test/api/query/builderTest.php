@@ -9,6 +9,7 @@ namespace midgard\portable\test;
 
 
 use midgard\portable\storage\connection;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 class midgard_query_builderTest extends testcase
 {
@@ -945,8 +946,10 @@ class midgard_query_builderTest extends testcase
         $qb->end_group();
         $this->assertEquals(1, $qb->count());
 
+        // like IN [], an empty INTREE never reaches the DQL function, so the field is not checked
         $qb = new \midgard_query_builder($classname);
-        $this->assertFalse($qb->add_constraint('name', 'INTREE', []));
+        $this->assertTrue($qb->add_constraint('name', 'INTREE', []));
+        $this->assertEquals(0, $qb->count());
     }
 
     private function create_forest() : array
@@ -991,6 +994,127 @@ class midgard_query_builderTest extends testcase
         $this->assertSame(['a1', 'a1x', 'a2', 'b1'], $this->intree($class, 'up', [$a->id, $b->id]));
         $this->assertSame(['a1x', 'b1'], $this->intree($class, 'up', [$a1->id, $b->id]));
         $this->assertSame(['b1'], $this->intree($class, 'up', [$b->id, $c->id]));
+    }
+
+    public function test_intree_include_deleted()
+    {
+        extract($this->create_forest());
+        $class = get_class($a);
+        $this->assert_api('delete', $a1x);
+        $this->assert_api('delete', $a1);
+        self::$em->clear();
+
+        $this->assertSame(['a2'], $this->intree($class, 'up', $a->id));
+
+        $qb = new \midgard_query_builder($class);
+        $qb->include_deleted();
+        $qb->add_constraint('up', 'INTREE', $a->id);
+        $names = array_column($qb->execute(), 'name');
+        sort($names);
+        $this->assertSame(['a1', 'a1x', 'a2'], $names);
+
+        // include_deleted() applies to the whole query, also when called after the constraint
+        $qb = new \midgard_query_builder($class);
+        $qb->add_constraint('up', 'INTREE', $a->id);
+        $qb->include_deleted();
+        $names = array_column($qb->execute(), 'name');
+        sort($names);
+        $this->assertSame(['a1', 'a1x', 'a2'], $names);
+    }
+
+    public function test_intree_dql()
+    {
+        extract($this->create_forest());
+        $class = get_class($a);
+        $names = function (string $where, array $parameters = []) use ($class) : array {
+            $qb = self::$em->createQueryBuilder()
+                ->select('c.name')
+                ->from($class, 'c')
+                ->where($where)
+                ->orderBy('c.name');
+            foreach ($parameters as $name => $value) {
+                $qb->setParameter($name, $value);
+            }
+            return array_column($qb->getQuery()->getScalarResult(), 'name');
+        };
+
+        $this->assertSame(['a1', 'a1x', 'a2'], $names('INTREE(c.up, :ids) = 1', ['ids' => [$a->id]]));
+        $this->assertSame(['a1x', 'b1'], $names('INTREE(c.up, :ids) = 1', ['ids' => [$a1->id, $b->id]]));
+        $this->assertSame(['a1x'], $names('INTREE(c.up, ' . $a1->id . ') = 1'));
+        $this->assertSame(['a1x', 'c'], $names('INTREE(c.up, :ids) = 1 OR c.name = :name', ['ids' => [$a1->id], 'name' => 'c']));
+        $this->assertSame(['a1x', 'a2'], $names('INTREE(c.up, :ids) = 1 AND c.name <> :name', ['ids' => [$a->id], 'name' => 'a1']));
+        // like NOT IN, links that are empty (NULL) match neither INTREE nor NOT INTREE
+        $this->assertSame(['b1'], $names('NOT INTREE(c.up, :ids) = 1', ['ids' => [$a->id]]));
+        $this->assertSame([], $names('INTREE(c.up, :ids) = 1', ['ids' => []]));
+
+        $this->assert_api('delete', $a1x);
+        $this->assertSame(['a1', 'a2'], $names('INTREE(c.up, :ids) = 1', ['ids' => [$a->id]]));
+    }
+
+    public function test_intree_dql_link_without_up_field()
+    {
+        $qb = self::$em->createQueryBuilder()
+            ->select('c.id')
+            ->from(connection::get_fqcn('midgard_topic'), 'c')
+            ->where('INTREE(c.lang, 1) = 1');
+        $this->expectException(\midgard_error_exception::class);
+        $this->expectExceptionMessage('INTREE requires a link to a type with an up field');
+        $qb->getQuery()->getSQL();
+    }
+
+    public function test_intree_multiple_constraints()
+    {
+        extract($this->create_forest());
+        $class = get_class($a);
+        $names = function (\midgard_query_builder $qb) : array {
+            $names = array_column($qb->execute(), 'name');
+            sort($names);
+            return $names;
+        };
+
+        // AND: only objects that are in both trees
+        $qb = new \midgard_query_builder($class);
+        $qb->add_constraint('up', 'INTREE', $a->id);
+        $qb->add_constraint('up', 'INTREE', $a1->id);
+        $this->assertSame(['a1x'], $names($qb));
+        $this->assertSame(1, $qb->count());
+
+        $qb = new \midgard_query_builder($class);
+        $qb->add_constraint('up', 'INTREE', $a->id);
+        $qb->add_constraint('up', 'INTREE', $b->id);
+        $this->assertSame([], $names($qb));
+
+        // OR: objects in either tree
+        $qb = new \midgard_query_builder($class);
+        $qb->begin_group('OR');
+            $qb->add_constraint('up', 'INTREE', $a1->id);
+            $qb->add_constraint('up', 'INTREE', $b->id);
+        $qb->end_group();
+        $this->assertSame(['a1x', 'b1'], $names($qb));
+        $this->assertSame(2, $qb->count());
+
+        // mixed with other constraints
+        $qb = new \midgard_query_builder($class);
+        $qb->begin_group('OR');
+            $qb->add_constraint('up', 'INTREE', $a->id);
+            $qb->add_constraint('name', '=', 'c');
+        $qb->end_group();
+        $qb->add_constraint('up', 'INTREE', [$a1->id, $a2->id, $c->id]);
+        $this->assertSame(['a1x'], $names($qb));
+
+        // raw DQL
+        $result = self::$em->createQueryBuilder()
+            ->select('c.name')
+            ->from($class, 'c')
+            ->where('INTREE(c.up, :first) = 1 OR INTREE(c.up, :second) = 1')
+            ->andWhere('INTREE(c.up, :all) = 1')
+            ->orderBy('c.name')
+            ->setParameter('first', [$a1->id])
+            ->setParameter('second', [$b->id])
+            ->setParameter('all', [$a->id, $b->id])
+            ->getQuery()
+            ->getScalarResult();
+        $this->assertSame(['a1x', 'b1'], array_column($result, 'name'));
     }
 
     public function test_intree_overlapping_ids()
@@ -1039,18 +1163,23 @@ class midgard_query_builderTest extends testcase
         $this->assertSame(['in_a1x', 'in_a2'], $this->intree($class, 'topic.up', [$a->id, $b->id]));
     }
 
-    public function test_intree_invalid_field()
+    public static function provider_intree_invalid_field()
     {
-        $classname = connection::get_fqcn('midgard_topic');
+        return [
+            'no link' => ['midgard_topic', 'name', \Doctrine\ORM\Query\QueryException::class],
+            'link to type without up field' => ['midgard_topic', 'lang', \midgard_error_exception::class],
+            'link through other type' => ['midgard_article', 'topic.lang', \midgard_error_exception::class],
+        ];
+    }
 
-        $qb = new \midgard_query_builder($classname);
-        $this->assertFalse($qb->add_constraint('lang', 'INTREE', 1));
-
-        $qb = new \midgard_query_builder($classname);
-        $this->assertFalse($qb->add_constraint('name', 'INTREE', 1));
-
-        $qb = new \midgard_query_builder(connection::get_fqcn('midgard_article'));
-        $this->assertFalse($qb->add_constraint('topic.lang', 'INTREE', 1));
+    #[DataProvider('provider_intree_invalid_field')]
+    public function test_intree_invalid_field(string $class, string $field, string $exception)
+    {
+        // the field is only validated when the query is built
+        $qb = new \midgard_query_builder(connection::get_fqcn($class));
+        $this->assertTrue($qb->add_constraint($field, 'INTREE', 1));
+        $this->expectException($exception);
+        $qb->execute();
     }
 
     public function test_empty_link_constraint()

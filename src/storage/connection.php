@@ -22,6 +22,7 @@ use Monolog\Handler\StreamHandler;
 use Monolog\Processor\IntrospectionProcessor;
 use midgard_connection;
 use midgard\portable\storage\filter\softdelete;
+use midgard\portable\storage\dql\intree;
 use midgard\portable\storage\manager\factory as manager_factory;
 use midgard\portable\storage\manager\schemalistener;
 use midgard\portable\mapping\factory;
@@ -195,6 +196,7 @@ class connection
 
         $config = ORMSetup::createConfiguration($dev_mode, $vardir . '/cache');
         $config->addFilter('softdelete', softdelete::class);
+        $config->addCustomStringFunction('INTREE', intree::class);
         $config->setMetadataDriverImpl($driver);
         $config->setClassMetadataFactoryName(factory::class);
         $config->setSchemaManagerFactory(new manager_factory);
