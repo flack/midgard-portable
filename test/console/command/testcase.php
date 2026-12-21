@@ -53,7 +53,9 @@ abstract class testcase extends \midgard\portable\test\testcase
         $config['dbname'] .= '_schema';
         if ($this->legacy_sql_mode) {
             // Legacy Midgard databases contain zero dates, which MySQL rejects in strict mode
-            $config['driverOptions'][\PDO::MYSQL_ATTR_INIT_COMMAND] = "SET SESSION sql_mode = ''";
+            // PDO::MYSQL_ATTR_INIT_COMMAND is deprecated since PHP 8.5, Pdo\Mysql only exists since 8.4
+            $init_command = class_exists(\Pdo\Mysql::class) ? \Pdo\Mysql::ATTR_INIT_COMMAND : \PDO::MYSQL_ATTR_INIT_COMMAND;
+            $config['driverOptions'][$init_command] = "SET SESSION sql_mode = ''";
         }
         return $config;
     }

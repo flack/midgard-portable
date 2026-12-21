@@ -91,8 +91,8 @@ class blob
         }
         error_clear_last();
         if (!@unlink($path)) {
-            $reason = error_get_last()['message'] ?? 'unlink(' . $path . ') failed';
-            exception::internal(new \RuntimeException('Could not delete blob file: ' . $reason));
+            $reason = error_get_last()['message'] ?? 'unlink() failed';
+            exception::internal(new \RuntimeException('Could not delete blob file ' . $path . ': ' . $reason));
             return false;
         }
         exception::ok();
