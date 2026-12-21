@@ -6,7 +6,6 @@
  */
 namespace midgard\portable\api;
 
-use midgard\portable\storage\connection;
 use midgard\portable\storage\synchronizer;
 use midgard_connection;
 
@@ -49,7 +48,7 @@ class blob
     public function get_path() : string
     {
         if (empty($this->attachment->location)) {
-            $location = connection::generate_guid();
+            $location = synchronizer\repligard::generate_guid();
             $subdir1 = strtoupper($location[0]);
             $subdir2 = strtoupper($location[1]);
             $this->attachment->location = $subdir1 . DIRECTORY_SEPARATOR . $subdir2 . DIRECTORY_SEPARATOR . $location;

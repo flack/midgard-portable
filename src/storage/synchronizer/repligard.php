@@ -44,6 +44,14 @@ class repligard
     }
 
     /**
+     * Generate a new GUID
+     */
+    public static function generate_guid() : string
+    {
+        return bin2hex(random_bytes(16));
+    }
+
+    /**
      * For scheduled insertions in onFlush: generates the entity's guid unless one was
      * set before, and persists the entry, so that it is inserted in the same flush
      */
@@ -55,7 +63,7 @@ class repligard
         if (empty($entity->guid)) {
             $entity_cm = $em->getClassMetadata(get_class($entity));
             // not set_guid(): only mgdobject has it, and it resets the connection's error
-            $entity_cm->setFieldValue($entity, 'guid', connection::generate_guid());
+            $entity_cm->setFieldValue($entity, 'guid', self::generate_guid());
             $em->getUnitOfWork()->recomputeSingleEntityChangeSet($entity_cm, $entity);
         }
         $om = new objectmanager($em);

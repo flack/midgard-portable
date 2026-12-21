@@ -109,16 +109,6 @@ class connection
     }
 
     /**
-     * Generate a new GUID
-     *
-     * @internal
-     */
-    public static function generate_guid() : string
-    {
-        return bin2hex(random_bytes(16));
-    }
-
-    /**
      * Invalidate ClassMetadata cache
      */
     public static function invalidate_cache()

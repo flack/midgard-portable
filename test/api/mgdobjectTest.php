@@ -7,6 +7,7 @@
 
 namespace midgard\portable\test;
 use midgard\portable\storage\connection;
+use midgard\portable\storage\synchronizer\repligard;
 use midgard_connection;
 use midgard\portable\api\error\exception;
 use midgard\portable\api\mgdobject;
@@ -1405,7 +1406,7 @@ class mgdobjectTest extends testcase
 
     public function test_set_guid()
     {
-        $guid = connection::generate_guid();
+        $guid = repligard::generate_guid();
         $topic = $this->make_object('midgard_topic');
         $topic->guid = $guid;
         $this->assertEquals('', $topic->guid);
@@ -1429,16 +1430,16 @@ class mgdobjectTest extends testcase
     public function test_set_guid_already_set()
     {
         $topic = $this->make_object('midgard_topic');
-        $guid = connection::generate_guid();
+        $guid = repligard::generate_guid();
         $this->assertTrue($topic->set_guid($guid));
-        $this->assertFalse($topic->set_guid(connection::generate_guid()));
+        $this->assertFalse($topic->set_guid(repligard::generate_guid()));
         $this->assert_error(MGD_ERR_INVALID_PROPERTY_VALUE);
         $this->assertSame($guid, $topic->guid);
 
         $created = $this->make_object('midgard_topic');
         $this->assert_api('create', $created);
         $guid = $created->guid;
-        $this->assertFalse($created->set_guid(connection::generate_guid()));
+        $this->assertFalse($created->set_guid(repligard::generate_guid()));
         $this->assert_error(MGD_ERR_INVALID_PROPERTY_VALUE);
         $this->assertSame($guid, $created->guid);
     }
@@ -1462,7 +1463,7 @@ class mgdobjectTest extends testcase
 
         $this->assertFalse($topic->get_by_path('/' . uniqid('missing')));
         $this->assertSame('', $topic->guid);
-        $this->assertTrue($topic->set_guid(connection::generate_guid()));
+        $this->assertTrue($topic->set_guid(repligard::generate_guid()));
     }
 
     public function test_lock()

@@ -10,6 +10,7 @@ namespace midgard\portable\test\storage\manager;
 use midgard\portable\console\command\schema;
 use midgard\portable\driver;
 use midgard\portable\storage\connection;
+use midgard\portable\storage\synchronizer\repligard;
 use PHPUnit\Framework\TestCase;
 use midgard\portable\test\testcase as mgdcase;
 use midgard_storage;
@@ -76,7 +77,7 @@ class schemalistenerTest extends TestCase
     {
         // bypass API, so that we don't need repligard
         $this->conn->insert(self::TABLE, $data + [
-            'guid' => connection::generate_guid(),
+            'guid' => repligard::generate_guid(),
             'metadata_authors' => '',
         ]);
         return (int) $this->conn->lastInsertId();
