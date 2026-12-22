@@ -7,8 +7,21 @@
 
 namespace midgard\portable\test;
 
+use Composer\InstalledVersions;
+
 class functionsTest extends testcase
 {
+    public function test_mgd_version()
+    {
+        // consumers use the first four characters as major.minor
+        $this->assertMatchesRegularExpression('/^\d+\.\d+\./', mgd_version());
+
+        if (str_starts_with(InstalledVersions::getPrettyVersion('openpsa/midgard-portable'), 'dev-')) {
+            $composer = json_decode(file_get_contents(dirname(__DIR__, 2) . '/composer.json'), true);
+            $this->assertSame($composer['extra']['branch-alias']['dev-master'], mgd_version());
+        }
+    }
+
     public function test_mgd_is_guid()
     {
         $this->assertFalse(mgd_is_guid(123));

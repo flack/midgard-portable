@@ -7,7 +7,13 @@
 
 function mgd_version() : string
 {
-    return '1.10.0+git';
+    $version = ltrim(Composer\InstalledVersions::getPrettyVersion('openpsa/midgard-portable'), 'v');
+    if (str_starts_with($version, 'dev-')) {
+        // branch checkout, so use the branch alias
+        $composer = json_decode(file_get_contents(dirname(__DIR__) . '/composer.json'), true);
+        $version = $composer['extra']['branch-alias']['dev-master'];
+    }
+    return $version;
 }
 
 function mgd_is_guid($input) : bool
