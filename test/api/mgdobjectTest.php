@@ -360,6 +360,39 @@ class mgdobjectTest extends testcase
         $this->assert_api('update', $topic, MGD_ERR_TREE_IS_CIRCULAR);
     }
 
+    public function test_update_circular_ancestor()
+    {
+        [$root, $child, $grandchild] = $this->create_branch('midgard_topic', 3);
+        [$other] = $this->create_branch('midgard_topic', 1);
+
+        foreach ([$child, $grandchild] as $descendant) {
+            $root->up = $descendant->id;
+            $this->assert_api('update', $root, MGD_ERR_TREE_IS_CIRCULAR);
+        }
+        self::$em->clear();
+        $this->assertSame(0, $this->make_object('midgard_topic', $root->id)->up);
+
+        $root->up = $other->id;
+        $this->assert_api('update', $root);
+        $grandchild->up = $root->id;
+        $this->assert_api('update', $grandchild);
+    }
+
+    public function test_update_existing_circular_link()
+    {
+        [$first, $second] = $this->create_branch('midgard_topic', 2);
+        self::$em->createQuery('UPDATE ' . get_class($first) . ' c SET c.up = ?0 WHERE c.id = ?1')
+            ->execute([$second->id, $first->id]);
+        self::$em->clear();
+
+        // unrelated changes are still possible, and so is repairing the link
+        $loaded = $this->make_object('midgard_topic', $first->id);
+        $loaded->title = 'changed';
+        $this->assert_api('update', $loaded);
+        $loaded->up = 0;
+        $this->assert_api('update', $loaded);
+    }
+
     public function test_update_nonpersistent()
     {
         $topic = $this->make_object('midgard_topic');

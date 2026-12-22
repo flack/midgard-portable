@@ -208,8 +208,8 @@ abstract class mgdobject extends dbobject
         }
         try {
             $om = new objectmanager(connection::get_em());
-            // Run is_unique when we have a managed entity so that we can skip a query when nothing changed
-            return $om->update($this, $this->is_unique(...));
+            // Run these when we have a managed entity so that we can skip queries when nothing changed
+            return $om->update($this, fn(array $oed) => $this->check_upfield($oed) && $this->is_unique($oed));
         } catch (\Exception $e) {
             exception::internal($e);
             return false;
@@ -360,20 +360,27 @@ abstract class mgdobject extends dbobject
                 return false;
             }
         }
-        return $this->check_upfield();
+        return true;
     }
 
-    private function check_upfield() : bool
+    private function check_upfield(array $oed) : bool
     {
-        $identifier = $this->cm->getIdentifierValues($this);
-        if (   $identifier
-            && !empty($this->cm->midgard['upfield'])
-            && $this->__get($this->cm->midgard['upfield']) === reset($identifier)
-            && $this->cm->getAssociationMapping($this->cm->midgard['upfield'])['targetEntity'] === $this->cm->getName()) {
+        $upfield = $this->cm->midgard['upfield'] ?? null;
+        if (   !$upfield
+            || !$this->$upfield
+            || $this->cm->getAssociationTargetClass($upfield) !== $this->cm->getName()) {
+            return true;
+        }
+        $up = $this->$upfield->id;
+        if ($up === $oed[$upfield]?->id) {
+            return true;
+        }
+
+        if (   $up === $this->id
+            || $this->is_in_tree($this->id, $up)) {
             exception::tree_is_circular();
             return false;
         }
-        // @todo this should be recursive
         return true;
     }
 
