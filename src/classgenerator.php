@@ -62,10 +62,6 @@ class classgenerator
 
     public function write(string $namespace = '')
     {
-        if (file_exists($this->filename)) {
-            unlink($this->filename);
-        }
-
         $types = $this->manager->get_types();
         uasort($types, function (type $a, type $b) {
             return strnatcmp($this->get_base_class($a), $this->get_base_class($b));
@@ -91,7 +87,14 @@ class classgenerator
 
         $this->register_aliases($namespace);
 
-        file_put_contents($this->filename, $this->output);
+        // has to be in the same directory, rename() is only atomic within the same filesystem
+        $tmpfile = $this->filename . '.' . bin2hex(random_bytes(12));
+
+        if (   file_put_contents($tmpfile, $this->output) === false
+            || !rename($tmpfile, $this->filename)) {
+            @unlink($tmpfile);
+            throw new \RuntimeException('Could not write ' . $this->filename);
+        }
     }
 
     private function get_base_class(type $type) : string

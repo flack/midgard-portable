@@ -59,17 +59,13 @@ class schema extends Command
             if (!file_exists($path)) {
                 throw new \RuntimeException('Config file ' . $path . ' not found');
             }
-            //we have to delay startup so that we can delete the entity class file before it gets included
+            //we have to delay startup so that we can regenerate the entity class file before it gets included
             connection::set_autostart(false);
             emprovider::load_config($path);
         }
 
         $mgd_config = midgard_connection::get_instance()->config;
         $mgdschema_file = $mgd_config->vardir . '/mgdschema_classes.php';
-        if (   file_exists($mgdschema_file)
-            && !unlink($mgdschema_file)) {
-            throw new \RuntimeException('Could not unlink ' . $mgdschema_file);
-        }
         if (connection::get_parameter('dev_mode') !== true) {
             $driver = connection::get_parameter('driver');
             $classgenerator = new classgenerator($driver->get_manager(), $mgdschema_file);
