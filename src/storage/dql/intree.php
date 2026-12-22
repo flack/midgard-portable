@@ -102,15 +102,19 @@ class intree extends FunctionNode
         // keeps the IN a single subquery, which MySQL/MariaDB can run as an index-driven semi-join.
         // The up values cover ids that no longer exist but are still linked to.
         // PostgreSQL allows only one non-recursive term, so both are wrapped in a derived table
-        return $link . ' IN (WITH RECURSIVE ' . $tree . ' (id) AS ('
-            . 'SELECT ' . $seed . '.id FROM ('
-            . 'SELECT ' . $id . ' AS id FROM ' . $table
-            . ' WHERE ' . $id . ' IN (' . $this->ids->dispatch($sqlWalker) . ')'
-            . ' UNION SELECT ' . $up . ' FROM ' . $table
-            . ' WHERE ' . $up . ' IN (' . $this->ids->dispatch($sqlWalker) . ')'
-            . ') ' . $seed
-            . ' UNION SELECT ' . $id . ' FROM ' . $step
-            . ' ON ' . $up . ' = ' . $tree . '.id WHERE 1 = 1' . $filters
-            . ') SELECT id FROM ' . $tree . ') AND 1';
+        return <<<SQL
+            {$link} IN (
+                WITH RECURSIVE {$tree} (id) AS (
+                    SELECT {$seed}.id FROM (
+                        SELECT {$id} AS id FROM {$table} WHERE {$id} IN ({$this->ids->dispatch($sqlWalker)})
+                        UNION
+                        SELECT {$up} FROM {$table} WHERE {$up} IN ({$this->ids->dispatch($sqlWalker)})
+                    ) {$seed}
+                    UNION
+                    SELECT {$id} FROM {$step} ON {$up} = {$tree}.id WHERE 1 = 1{$filters}
+                )
+                SELECT id FROM {$tree}
+            ) AND 1
+            SQL;
     }
 }
