@@ -162,7 +162,7 @@ class schemalistenerTest extends TestCase
 
     public function test_add_column()
     {
-        mgdcase::drop_column(self::TABLE, 'info');
+        $this->conn->executeStatement('ALTER TABLE ' . self::TABLE . ' DROP COLUMN info');
         $this->update();
         $this->assertSame([], $this->get_pending_sql());
         if ($this->is_mysql()) {

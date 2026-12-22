@@ -86,7 +86,7 @@ class schemaTest extends testcase
     {
         $this->run_schema();
         $this->create_group();
-        self::drop_column('grp', 'phone');
+        $this->execute_sql('ALTER TABLE grp DROP COLUMN phone');
         $this->assertNotContains('phone', $this->get_columns('grp'));
 
         $output = $this->run_schema();
@@ -99,7 +99,7 @@ class schemaTest extends testcase
     public function test_verbose()
     {
         $this->run_schema();
-        self::drop_column('grp', 'phone');
+        $this->execute_sql('ALTER TABLE grp DROP COLUMN phone');
 
         $output = $this->run_schema([], OutputInterface::VERBOSITY_VERBOSE);
         $this->assertMatchesRegularExpression('/Executing ALTER TABLE grp ADD (COLUMN )?phone/', $output);
@@ -153,7 +153,7 @@ class schemaTest extends testcase
     {
         $this->run_schema();
         $this->create_group();
-        self::rename_column('grp', 'phone', 'obsolete');
+        $this->execute_sql('ALTER TABLE grp RENAME COLUMN phone TO obsolete');
 
         $this->run_schema();
         $this->assertContains('phone', $this->get_columns('grp'));
@@ -166,7 +166,7 @@ class schemaTest extends testcase
     {
         $this->run_schema();
         $this->create_group();
-        self::rename_column('grp', 'phone', 'obsolete');
+        $this->execute_sql('ALTER TABLE grp RENAME COLUMN phone TO obsolete');
 
         $this->run_schema(['--delete' => true]);
         $this->assertNotContains('obsolete', $this->get_columns('grp'));
@@ -245,7 +245,7 @@ class schemaTest extends testcase
     public function test_update_error_force()
     {
         $this->prepare_update_error();
-        self::drop_column('member', 'extra');
+        $this->execute_sql('ALTER TABLE member DROP COLUMN extra');
 
         $output = $this->run_schema(['--force' => true]);
         $this->assertStringContainsString('constraint violation', $output);
