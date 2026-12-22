@@ -12,6 +12,7 @@ use midgard\portable\storage\collection;
 use midgard\portable\storage\interfaces\metadata as metadata_interface;
 use midgard\portable\mgdschema\translator;
 use midgard\portable\api\error\exception;
+use Doctrine\DBAL\ParameterType;
 use Doctrine\ORM\Query;
 use midgard_connection;
 use Doctrine\Persistence\Proxy;
@@ -381,9 +382,43 @@ abstract class mgdobject extends dbobject
         return false;
     }
 
+    /**
+     * Checks if the stored object with the given id is somewhere below $root_id, following the upfield.
+     * Root id 0 stands for the top of the tree.
+     *
+     * An object is not considered to be in its own tree (unless the links are circular). Like in Midgard2,
+     * deleted objects are taken into account.
+     */
     public function is_in_tree($root_id, $id) : bool
     {
-        return false;
+        $this->initialize();
+
+        $upfield = $this->cm->midgard['upfield'] ?? null;
+        if (   !$id
+            || !$upfield
+            || !$this->cm->hasAssociation($upfield)
+            || $this->cm->getAssociationTargetClass($upfield) !== $this->cm->getName()) {
+            return false;
+        }
+
+        $em = connection::get_em();
+        $platform = $em->getConnection()->getDatabasePlatform();
+        $quoting = $em->getConfiguration()->getQuoteStrategy();
+        $table = $quoting->getTableName($this->cm, $platform);
+        $id_column = $quoting->getColumnName($this->cm->getSingleIdentifierFieldName(), $this->cm, $platform);
+        $up_column = $quoting->getJoinColumnName($this->cm->getAssociationMapping($upfield)['joinColumns'][0], $this->cm, $platform);
+
+        // UNION drops ids that were already found, so this also terminates when the links are circular
+        $sql = <<<SQL
+            WITH RECURSIVE ancestors (id) AS (
+                SELECT COALESCE({$up_column}, 0) FROM {$table} WHERE {$id_column} = ?
+                UNION
+                SELECT COALESCE(t.{$up_column}, 0) FROM ancestors JOIN {$table} t ON t.{$id_column} = ancestors.id
+            )
+            SELECT COUNT(*) FROM ancestors WHERE id = ?
+            SQL;
+
+        return $em->getConnection()->fetchOne($sql, [(int) $id, (int) $root_id], [ParameterType::INTEGER, ParameterType::INTEGER]) > 0;
     }
 
     public function has_dependents() : bool

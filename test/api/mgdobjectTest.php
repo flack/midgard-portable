@@ -630,6 +630,91 @@ class mgdobjectTest extends testcase
         $this->assertFalse(self::$em->contains($children[0]));
     }
 
+    private function create_branch(string $classname, int $length) : array
+    {
+        $objects = [];
+        for ($i = 0; $i < $length; $i++) {
+            $object = $this->make_object($classname);
+            $object->name = uniqid(__FUNCTION__ . $i);
+            if ($i > 0) {
+                $object->up = $objects[$i - 1]->id;
+            }
+            $this->assert_api('create', $object);
+            $objects[] = $object;
+        }
+        return $objects;
+    }
+
+    public function test_is_in_tree()
+    {
+        [$root, $child, $grandchild] = $this->create_branch('midgard_topic', 3);
+        [$other] = $this->create_branch('midgard_topic', 1);
+
+        // the ids come from the arguments, not from the object
+        $topic = $this->make_object('midgard_topic');
+        $this->assertTrue($topic->is_in_tree($root->id, $child->id));
+        $this->assertTrue($topic->is_in_tree($root->id, $grandchild->id));
+        $this->assertTrue($topic->is_in_tree($child->id, $grandchild->id));
+
+        $this->assertFalse($topic->is_in_tree($root->id, $root->id));
+        $this->assertFalse($topic->is_in_tree($grandchild->id, $root->id));
+        $this->assertFalse($topic->is_in_tree($root->id, $other->id));
+        $this->assertFalse($topic->is_in_tree($other->id, $grandchild->id));
+
+        $this->assertTrue($topic->is_in_tree(0, $root->id));
+        $this->assertTrue($topic->is_in_tree(0, $grandchild->id));
+        $this->assertFalse($topic->is_in_tree($root->id, 0));
+        $this->assertFalse($topic->is_in_tree(0, 0));
+        $this->assertFalse($topic->is_in_tree(0, 999999));
+        $this->assertFalse($topic->is_in_tree($root->id, 999999));
+    }
+
+    public function test_is_in_tree_deleted()
+    {
+        [$root, $child, $grandchild] = $this->create_branch('midgard_topic', 3);
+        $this->assert_api('delete', $grandchild);
+        $this->assert_api('delete', $child);
+
+        $this->assertTrue($root->is_in_tree($root->id, $child->id));
+        $this->assertTrue($root->is_in_tree($root->id, $grandchild->id));
+    }
+
+    public function test_is_in_tree_circular_links()
+    {
+        [$first, $second, $below] = $this->create_branch('midgard_topic', 3);
+        [$other] = $this->create_branch('midgard_topic', 1);
+
+        // first -> second -> first (written directly, since the data might contain it anyway)
+        self::$em->createQuery('UPDATE ' . get_class($first) . ' c SET c.up = ?0 WHERE c.id = ?1')
+            ->execute([$second->id, $first->id]);
+
+        $this->assertTrue($other->is_in_tree($first->id, $first->id));
+        $this->assertTrue($other->is_in_tree($first->id, $below->id));
+        $this->assertFalse($other->is_in_tree($other->id, $below->id));
+        $this->assertFalse($other->is_in_tree(0, $below->id));
+    }
+
+    public function test_is_in_tree_missing_parent()
+    {
+        [$root, $child] = $this->create_branch('midgard_topic', 2);
+        [$other] = $this->create_branch('midgard_topic', 1);
+        self::$em->getConnection()->delete(self::$em->getClassMetadata(get_class($root))->getTableName(), ['id' => $root->id]);
+
+        $this->assertTrue($other->is_in_tree($root->id, $child->id));
+        $this->assertFalse($other->is_in_tree($other->id, $child->id));
+        $this->assertFalse($other->is_in_tree(0, $child->id));
+    }
+
+    public function test_is_in_tree_without_upfield()
+    {
+        $language = $this->make_object('midgard_language');
+        $language->name = uniqid(__FUNCTION__);
+        $this->assert_api('create', $language);
+
+        $this->assertFalse($language->is_in_tree($language->id, $language->id));
+        $this->assertFalse($language->is_in_tree(0, $language->id));
+    }
+
     public function test_has_dependents()
     {
         $topic = $this->make_object('midgard_topic');
